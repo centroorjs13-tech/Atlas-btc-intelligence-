@@ -218,6 +218,25 @@ def calculate_advanced(rows):
     z_momentum = (zline[-1] - zline[-4]) / max(abs(closes[-1]) * .0001, 1e-9) if len(zline) >= 4 else 0.0
     cci = _cci(rows)
     stoch_rsi = _stoch_rsi(closes)
+    rsi_value = _rsi(closes)
+    rsi_state = "OVERBOUGHT" if rsi_value >= 70 else "OVERSOLD" if rsi_value <= 30 else "NEUTRAL"
+    # Williams %R uses the latest 14-bar high/low range.
+    wr_high = max(highs[-14:])
+    wr_low = min(lows[-14:])
+    williams_r = -100.0 * (wr_high - closes[-1]) / max(wr_high - wr_low, 1e-12)
+    williams_state = "OVERBOUGHT" if williams_r >= -20 else "OVERSOLD" if williams_r <= -80 else "NEUTRAL"
+    # MACD condition and histogram change are descriptive, not a second directional vote.
+    macd_fast, macd_slow = _ema(closes, 12), _ema(closes, 26)
+    macd_line = [a - b for a, b in zip(macd_fast, macd_slow)]
+    macd_signal = _ema(macd_line, 9)
+    macd_hist = [a - b for a, b in zip(macd_line, macd_signal)]
+    macd_cross = "BULLISH" if macd_hist[-1] > 0 >= macd_hist[-2] else "BEARISH" if macd_hist[-1] < 0 <= macd_hist[-2] else "NONE"
+    macd_momentum = "ACCELERATING BULLISH" if macd_hist[-1] > 0 and macd_hist[-1] > macd_hist[-2] else "WEAKENING BULLISH" if macd_hist[-1] > 0 else "ACCELERATING BEARISH" if macd_hist[-1] < 0 and macd_hist[-1] < macd_hist[-2] else "WEAKENING BEARISH" if macd_hist[-1] < 0 else "FLAT"
+    bb_mid = sum(closes[-20:]) / 20
+    bb_sd = (sum((x - bb_mid) ** 2 for x in closes[-20:]) / 20) ** 0.5
+    bb_upper, bb_lower = bb_mid + 2 * bb_sd, bb_mid - 2 * bb_sd
+    bb_pct_b = (closes[-1] - bb_lower) / max(bb_upper - bb_lower, 1e-12)
+    bb_location = "ABOVE UPPER BAND" if closes[-1] > bb_upper else "BELOW LOWER BAND" if closes[-1] < bb_lower else "UPPER HALF" if bb_pct_b >= .5 else "LOWER HALF"
     keltner = _keltner_and_squeeze(rows)
     obv = _obv(rows)
     supertrend = _supertrend(rows)
@@ -263,6 +282,16 @@ def calculate_advanced(rows):
         "ready": True,
         "supertrend": supertrend,
         "zlema": {"value": round(zline[-1], 2), "direction": "UP" if z_score > 0 else "DOWN" if z_score < 0 else "FLAT", "score": z_score, "momentum": round(z_momentum, 4)},
+        "rsi": {"value": round(rsi_value, 2), "state": rsi_state,
+                "thresholds": {"overbought": 70, "oversold": 30}},
+        "williams_r": {"value": round(williams_r, 2), "state": williams_state,
+                       "thresholds": {"overbought": -20, "oversold": -80}},
+        "macd": {"line": round(macd_line[-1], 4), "signal": round(macd_signal[-1], 4),
+                 "histogram": round(macd_hist[-1], 4), "previous_histogram": round(macd_hist[-2], 4),
+                 "cross": macd_cross, "momentum": macd_momentum},
+        "bollinger": {"upper": round(bb_upper, 2), "middle": round(bb_mid, 2),
+                      "lower": round(bb_lower, 2), "percent_b": round(bb_pct_b, 3),
+                      "location": bb_location},
         "cci": round(cci, 2) if cci is not None else None,
         "stochastic_rsi": stoch_rsi,
         "keltner": keltner,
