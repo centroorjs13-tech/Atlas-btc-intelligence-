@@ -49,5 +49,48 @@ class SettlementWeightTests(unittest.TestCase):
         self.assertEqual(prediction["kalshi_quote_weight"], 0.0)
 
 
+    def test_late_round_kalshi_quote_blocks_bullish_settlement_call_below_strike(self):
+        market = {
+            "available": True,
+            "ticker": "KXBTC15M",
+            "floor_strike": 100050.0,
+            "seconds_remaining": 300,
+            "contract_quotes": {
+                "available": True,
+                "updated": time.time(),
+                "up_bid": 0.04,
+                "up_ask": 0.06,
+                "down_bid": 0.94,
+                "down_ask": 0.96,
+            },
+        }
+        flow = {"available": True, "score": 0.90, "side": "BUYERS"}
+        prediction = build_kalshi_prediction(market, 100000.0, {}, 1.0, flow=flow)
+        self.assertEqual(prediction["side"], "BELOW")
+        self.assertTrue(prediction["settlement_feasibility_override"]["active"])
+        self.assertIn("UP midpoint is only 5.0¢",
+                      prediction["settlement_feasibility_override"]["reason"])
+
+    def test_late_round_kalshi_quote_guard_is_symmetric_above_strike(self):
+        market = {
+            "available": True,
+            "ticker": "KXBTC15M",
+            "floor_strike": 99950.0,
+            "seconds_remaining": 300,
+            "contract_quotes": {
+                "available": True,
+                "updated": time.time(),
+                "up_bid": 0.94,
+                "up_ask": 0.96,
+                "down_bid": 0.04,
+                "down_ask": 0.06,
+            },
+        }
+        flow = {"available": True, "score": -0.90, "side": "SELLERS"}
+        prediction = build_kalshi_prediction(market, 100000.0, {}, -1.0, flow=flow)
+        self.assertEqual(prediction["side"], "ABOVE")
+        self.assertTrue(prediction["settlement_feasibility_override"]["active"])
+
+
 if __name__ == "__main__":
     unittest.main()
