@@ -242,6 +242,35 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     if not result.get("available"):
         return result, memory
 
+    # A verified late-round strike/quote feasibility override is a settlement
+    # decision, not a tentative chart candidate. Do not let round memory,
+    # persistence sampling, or the final support gate turn it back into WAIT.
+    feasibility = result.get("settlement_feasibility_override") or {}
+    feasibility_side = feasibility.get("side")
+    if feasibility.get("active") and feasibility_side in ("ABOVE", "BELOW"):
+        memory.update({"side": feasibility_side, "candidate": None,
+                       "samples": 0, "last_sample": float(now)})
+        result.update({
+            "side": feasibility_side,
+            "raw_side": feasibility_side,
+            "confirmed_side": feasibility_side,
+            "stability_status": "SETTLEMENT FEASIBILITY OVERRIDE",
+            "reversal_watch": False,
+            "reversal_warning": "LATE-ROUND STRIKE / KALSHI PRICING OVERRIDE",
+            "candidate_side": None,
+            "candidate_samples": 0,
+            "directional_evidence_gate": {
+                "passed": True,
+                "supporting_sources": ["fresh_kalshi_quote", "strike_distance"],
+                "opposing_sources": [],
+                "reason": feasibility.get("reason") or
+                          "Fresh extreme Kalshi pricing and strike location determine the late-round settlement lean."
+            },
+            "reassessment_reason": feasibility.get("reason") or
+                                   "Late-round settlement feasibility override applied."
+        })
+        return result, memory
+
     path = market_path or {}
     lean = strike_lean or {}
     flow = flow or {}
