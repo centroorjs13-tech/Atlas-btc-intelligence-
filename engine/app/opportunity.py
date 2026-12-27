@@ -56,7 +56,7 @@ def build_entry_opportunity(market, prediction, spot):
     if not quotes.get("available"):
         return {**empty, "reason": quotes.get("reason", "Waiting for live Kalshi contract quotes; no entry price is assumed.")}
     quote_age = time.time() - float(quotes.get("updated") or 0)
-    if quote_age > 20 or market.get("quote_stale"):
+    if quote_age < 0 or quote_age > 20 or market.get("quote_stale"):
         return {**empty, "reason": "Kalshi contract quotes are stale; waiting for a fresh price before evaluating an entry.", "quote_age_seconds": round(quote_age, 1)}
     side = prediction.get("side")
     if side not in ("ABOVE", "BELOW"):
@@ -68,6 +68,8 @@ def build_entry_opportunity(market, prediction, spot):
         return {**empty, "reason": "The selected contract has no valid executable ask; entry quality cannot be evaluated."}
     ask = float(ask)
     bid = float(bid) if bid is not None else None
+    if bid is not None and (bid < 0 or bid > 1 or bid > ask):
+        return {**empty, "reason": "The selected contract bid is invalid or crossed; entry quality is unavailable."}
     strike = float(market.get("floor_strike") or 0)
     expected = float(prediction.get("expected_remaining_move") or 0)
     seconds = max(0, int(market.get("seconds_remaining") or prediction.get("seconds_remaining") or 0))
@@ -81,8 +83,11 @@ def build_entry_opportunity(market, prediction, spot):
     settlement_probability = p_above if contract_side == "UP" else 1.0 - p_above
 
     fast_scores = prediction.get("fast_timeframe_scores") or {}
-    fast_values = [float(v) for v in fast_scores.values() if v is not None]
-    fast_score = sum(fast_values) / len(fast_values) if fast_values else 0.0
+    fast_weights = {"1m": 0.50, "3m": 0.30, "5m": 0.20}
+    fast_values = [(float(fast_scores[tf]), weight) for tf, weight in fast_weights.items()
+                   if fast_scores.get(tf) is not None]
+    fast_score = (sum(value * weight for value, weight in fast_values) /
+                  sum(weight for _, weight in fast_values)) if fast_values else 0.0
     drift = sigma * _clamp(fast_score * 0.10, -0.20, 0.20)
 
     # A binary contract is bounded by 0¢ and 100¢. Extend the former 70/75/80¢
@@ -114,23 +119,27 @@ def build_entry_opportunity(market, prediction, spot):
 
     edge = settlement_probability - ask
     spread = quotes.get("up_spread" if contract_side == "UP" else "down_spread")
-    spread = float(spread) if spread is not None else None
+    spread = float(spread) if spread is not None else (ask - bid if bid is not None else None)
+    if spread is not None and (spread < 0 or spread > 0.30):
+        return {**empty, "reason": "The selected contract spread is crossed or too wide for a reliable quality estimate."}
     first_target_ok = bool(targets and targets[0]["probability"] >= 55)
     if ask >= 0.70:
         status = "EXPENSIVE ENTRY"
-    elif edge >= 0.08 and first_target_ok and (spread is None or spread <= 0.05):
-        status = "FAVORABLE"
+    elif edge >= 0.08 and first_target_ok and spread is not None and spread <= 0.05:
+        status = "MODEL-IMPLIED FAVORABLE"
+    elif spread is None:
+        status = "SPREAD UNAVAILABLE · MODEL EDGE ONLY"
+    elif spread > 0.05:
+        status = "WIDE SPREAD · CAUTION"
     elif edge >= 0.02:
         status = "CAUTIOUS"
     else:
-        status = "NO CLEAR EDGE"
+        status = "NO CLEAR MODEL EDGE"
 
     stability = prediction.get("stability_status", "UNVERIFIED")
     reversal_watch = bool(prediction.get("reversal_watch"))
-    entry_allowed = status == "FAVORABLE" and stability not in ("BIAS WEAKENING", "REVERSAL WATCH") and not reversal_watch
-    entry_action = "BUY SETUP" if entry_allowed else "WAIT"
     if stability in ("BIAS WEAKENING", "REVERSAL WATCH") or reversal_watch:
-        status = "WAIT FOR REVERSAL CONFIRMATION"
+        status += " · REVERSAL WATCH"
 
     unrealized = (bid - ask) if bid is not None else None
     if bid is None:
@@ -149,8 +158,9 @@ def build_entry_opportunity(market, prediction, spot):
     return {
         "available": True,
         "status": status,
-        "entry_action": entry_action,
-        "entry_allowed": entry_allowed,
+        "advisory_only": True,
+        "reason": (f"{status}. Model-implied edge {edge * 100:+.1f} points versus the current ask; "
+                   "settlement and touch estimates are uncalibrated approximations. This read is advisory only."),
         "side": contract_side,
         "settlement_side": side,
         "entry_ask": round(ask, 4),
@@ -172,7 +182,7 @@ def build_entry_opportunity(market, prediction, spot):
         "reversal_warning": prediction.get("reversal_warning", "NONE"),
         "confidence_index": prediction.get("confidence_index", prediction.get("strength")),
         "model_status": "UNCALIBRATED MODEL ESTIMATE",
-        "method": "Provisional normal-volatility / first-passage approximation. Contract target ladder extends from 60¢ through 99¢; each target also has a volatility-scaled time estimate. The 20% reach marker is a display convention, not a guarantee.",
+        "method": "Provisional normal-volatility / first-passage approximation. Contract target ladder extends from 60¢ through 99¢; each target also has a volatility-scaled time estimate. The 20% reach marker is a display convention, not a guarantee. Entry quality is advisory only and never blocks the directional signal.",
         "limitations": [
             "Target-touch estimates are model-implied proxies, not calibrated forecasts of executable Kalshi quotes.",
             "Time-to-target values are rough volatility-scaled estimates, not guaranteed arrival times or executable fills.",
@@ -183,6 +193,43 @@ def build_entry_opportunity(market, prediction, spot):
         ]
     }
 
+
+
+def _enforce_displayed_side_support(result, memory, now, current_support):
+    """Validate the side actually displayed after every reassessment/stability override."""
+    side = result.get("side")
+    gate_context = bool(result.get("directional_evidence_gate")) or any(
+        value is not None for value in current_support.values())
+    if side not in ("ABOVE", "BELOW") or not gate_context:
+        return result, memory
+    sign = 1.0 if side == "ABOVE" else -1.0
+    supporting = [name for name, value in current_support.items()
+                  if value is not None and value * sign >= 0.10]
+    opposing = [name for name, value in current_support.items()
+                if value is not None and value * sign <= -0.10]
+    if not supporting:
+        memory.update({"side": "WAIT", "candidate": None, "samples": 0,
+                       "last_sample": float(now)})
+        result.update({
+            "side": "NEUTRAL", "confirmed_side": "WAIT",
+            "stability_status": "WAITING FOR SUPPORT",
+            "reversal_watch": bool(opposing),
+            "reversal_warning": "NO SUPPORTING DIRECTIONAL EVIDENCE",
+            "confidence_index": 50, "candidate_side": None, "candidate_samples": 0,
+            "directional_evidence_gate": {
+                "passed": False, "supporting_sources": [],
+                "opposing_sources": opposing,
+                "reason": "The final displayed side has no current directional support."
+            },
+            "reassessment_reason": "Final displayed side cleared: current evidence does not support it."
+        })
+    else:
+        result["directional_evidence_gate"] = {
+            "passed": True, "supporting_sources": supporting,
+            "opposing_sources": opposing,
+            "reason": "The final displayed side is supported by current directional evidence."
+        }
+    return result, memory
 
 def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
                          strike_lean=None, flow=None, book=None,
@@ -205,11 +252,14 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     stable = memory.get("side", "WAIT")
     now = float(now)
     evidence = float(result.get("evidence_score") or 0.0)
+    directional_gate = result.get("directional_evidence_gate") or {}
     base_strength = float(result.get("strength") or round(50 + abs(evidence) * 48))
 
     # A neutral base model may still form a candidate when 1m + 3m agree,
     # the strike-relative lens agrees, and an independent feed confirms it.
-    path_side = "ABOVE" if path.get("side") == "UP" else "BELOW" if path.get("side") == "DOWN" else None
+    path_technical_score = float(path.get("technical_score") or 0.0)
+    path_side = ("ABOVE" if path_technical_score >= 0.12 else
+                 "BELOW" if path_technical_score <= -0.12 else None) if path.get("available") else None
     tf_scores = path.get("timeframe_scores") or {}
     one = tf_scores.get("1m")
     three = tf_scores.get("3m")
@@ -218,16 +268,17 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
         and one is not None and three is not None
         and float(one) * (1 if path_side == "ABOVE" else -1) >= 0.08
         and float(three) * (1 if path_side == "ABOVE" else -1) >= 0.08
-        and abs(float(path.get("score") or 0)) >= 0.25
+        and abs(path_technical_score) >= 0.25
     )
     quote_price_score = float(quote.get("price_score") or 0.0)
+    quote_age = quote.get("quote_age_seconds")
+    quote_fresh = quote_age is not None and 0 <= float(quote_age) <= 20
     quote_price_confirmed = bool(quote.get("price_available")
-        and float(quote.get("quote_age_seconds") or 9999) <= 20
-        and abs(quote_price_score) >= 0.90)
+        and quote_fresh and abs(quote_price_score) >= 0.90)
     quote_confirmed = bool(quote_price_confirmed or (
         path_side and quote.get("available") and quote.get("alert")
         and quote.get("side") == ("UP" if path_side == "ABOVE" else "DOWN")
-        and float(quote.get("quote_age_seconds") or 9999) <= 20
+        and quote_fresh
     ))
     flow_evidence = _spot_flow_evidence(flow)
     flow_confirmed = bool(flow_evidence["available"] and path_side and
@@ -240,13 +291,14 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     swing_events = [((swings.get("levels_by_timeframe") or {}).get(tf) or {}).get("event")
                     for tf in ("1m", "3m", "5m")]
     swing_confirmed = bool(path_side and (
-        ("BULLISH BOS" in swing_events or "LOW LIQUIDITY SWEEP" in swing_events) if path_side == "ABOVE"
-        else ("BEARISH BOS" in swing_events or "HIGH LIQUIDITY SWEEP" in swing_events)
+        ("BULLISH BOS" in swing_events or "LOW SWEEP / RECLAIM" in swing_events) if path_side == "ABOVE"
+        else ("BEARISH BOS" in swing_events or "HIGH SWEEP / REJECTION" in swing_events)
     ))
 
     if raw not in ("ABOVE", "BELOW"):
         raw = "NEUTRAL"
-    consensus_side = "ABOVE" if quote_price_score >= 0.90 else "BELOW" if quote_price_score <= -0.90 else None
+    consensus_side = ("ABOVE" if quote_price_score >= 0.90 else
+                      "BELOW" if quote_price_score <= -0.90 else None) if quote.get("price_available") and quote_fresh else None
     consensus_flow_agrees = bool(consensus_side and flow_evidence["available"] and
         flow_evidence["score"] * (1 if consensus_side == "ABOVE" else -1) >= 0.35)
     if consensus_flow_agrees and raw != consensus_side:
@@ -256,16 +308,31 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     # Let a well-confirmed live reversal challenge even a still-opposing raw settlement score.
     if raw in ("ABOVE", "BELOW") and path_confirmed and path_side != raw and strike_confirmed and independent_confirmed and not consensus_flow_agrees:
         raw_opposition = abs(evidence)
-        independent_pair = (quote_confirmed and (flow_confirmed or book_confirmed)) or (flow_confirmed and book_confirmed)
+        # Spot trades and Coinbase L2 are one related microstructure family;
+        # require Kalshi repricing as the second independent family for a hard-conflict override.
+        independent_pair = quote_confirmed and (flow_confirmed or book_confirmed)
         hard_conflict = raw_opposition >= 0.45
-        if not hard_conflict or independent_pair or (abs(float(path.get("score") or 0)) >= 0.60 and independent_confirmed):
+        if not hard_conflict or independent_pair or (abs(path_technical_score) >= 0.60 and independent_confirmed):
             raw = path_side
-            evidence = (1 if path_side == "ABOVE" else -1) * max(0.14, abs(float(path.get("score") or 0)) * 0.60)
+            evidence = (1 if path_side == "ABOVE" else -1) * max(0.14, abs(path_technical_score) * 0.60)
             result["reassessment_reason"] = "Live 1m + 3m reversal, strike lean and independent participation/quote evidence are challenging the previous settlement bias."
     if raw == "NEUTRAL" and path_confirmed and strike_confirmed and independent_confirmed:
         raw = path_side
-        evidence = float(path.get("score") or 0) * 0.60
+        evidence = path_technical_score * 0.60
         result["reassessment_reason"] = "1m + 3m path, strike lean and independent live confirmation formed a directional candidate."
+
+    has_chart_evidence = ("fast_technical_component" in result
+                          or "technical_evidence_score" in result)
+    chart_support_score = (
+        0.65 * float(result.get("fast_technical_component") or 0.0)
+        + 0.35 * float(result.get("technical_evidence_score") or 0.0)
+    ) if has_chart_evidence else None
+    current_support = {
+        "chart": chart_support_score,
+        "spot_flow": flow_evidence["current_score"] if flow_evidence["available"] else None,
+        "order_book": float(book.get("imbalance") or 0.0) if book.get("available") else None,
+        "kalshi": quote_price_score if quote.get("price_available") and quote_fresh else None,
+    }
 
     # Use path opposition to decay confidence early, but don't count the same candles as a second vote.
     sign = 1.0 if stable == "ABOVE" else -1.0 if stable == "BELOW" else 0.0
@@ -282,7 +349,7 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     aligned_pressure = sum(max(0.0, score * sign) * weight for score, weight in components) if sign else abs(evidence)
     path_opposes = bool(path_confirmed and stable in ("ABOVE", "BELOW") and path_side != stable)
     if path_opposes:
-        opposing_pressure = max(opposing_pressure, min(0.38, abs(float(path.get("score") or 0)) * 0.30))
+        opposing_pressure = max(opposing_pressure, min(0.38, abs(path_technical_score) * 0.30))
     if stable in ("ABOVE", "BELOW") and path_side and path_side != stable:
         if quote_confirmed: opposing_pressure += 0.08
         if book_confirmed: opposing_pressure += 0.06
@@ -313,7 +380,7 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
                                      "trade_flow_absorption": flow_evidence.get("absorption", False),
                                      "trade_flow_carryover_weight": flow_evidence.get("carryover_weight", 0.0), "order_book": book_confirmed}
         })
-        return result, memory
+        return _enforce_displayed_side_support(result, memory, now, current_support)
 
     if stable not in ("ABOVE", "BELOW"):
         memory.update({"side": raw, "candidate": None, "samples": 0, "last_sample": now})
@@ -334,8 +401,9 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
     raw_score = abs(evidence)
     # Require persistence plus corroboration. Strong live path + fresh market/flow
     # confirmation can replace the old bias without waiting for a large blended score.
-    corroborators = sum((path_confirmed, strike_confirmed, swing_confirmed,
-                         quote_confirmed, flow_confirmed, book_confirmed))
+    # Path and swing events share chart candles; count them as one chart family.
+    corroborators = sum((path_confirmed or swing_confirmed, quote_confirmed,
+                         flow_confirmed or book_confirmed))
     strong_live_reversal = path_confirmed and independent_confirmed and raw_score >= 0.12
     switch = raw in ("ABOVE", "BELOW") and raw != stable and (
         (samples >= 2 and confirmed and raw_score >= 0.18)
@@ -359,4 +427,4 @@ def stabilize_prediction(prediction, ticker, memory, now, market_path=None,
                                  "swing_structure": swing_confirmed, "kalshi_repricing": quote_confirmed,
                                  "trade_flow": flow_confirmed, "order_book": book_confirmed}
     })
-    return result, memory
+    return _enforce_displayed_side_support(result, memory, now, current_support)

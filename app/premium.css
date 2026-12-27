@@ -1,0 +1,1380 @@
+/* Premium institutional terminal layer — additive overrides only. */
+:root{
+  color-scheme:dark;
+  --bg:#070707;
+  --panel:#10100e;
+  --line:#302719;
+  --muted:#a59a83;
+  --text:#f3eee3;
+  --green:#48d6a0;
+  --red:#ed6873;
+  --gold:#d8ad5b;
+  --gold-bright:#f0ce87;
+  --surface:#15130f;
+  --surface-raised:#1b1812;
+}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{
+  background:
+    radial-gradient(ellipse at 50% -22%,rgba(151,111,42,.16),transparent 42%),
+    radial-gradient(ellipse at 100% 45%,rgba(113,78,29,.08),transparent 30%),
+    #070707;
+  color:var(--text);
+  font-feature-settings:"ss01" on,"cv11" on;
+}
+.shell{max-width:1480px;padding:24px 28px 42px}
+header{
+  min-height:72px;margin-bottom:18px;padding:0 2px 15px;
+  border-bottom:1px solid rgba(216,173,91,.18)
+}
+.brand{gap:14px;font-size:14px;letter-spacing:2.8px;color:#f5ead4}
+.brand i{
+  width:38px;height:38px;border:1px solid #98713b;
+  background:radial-gradient(circle at 32% 25%,#fff1c7 0,#dfb765 35%,#8c6126 72%,#3c2a13 100%);
+  box-shadow:0 0 22px #d8ad5b30,inset 0 1px #fff5d366
+}
+.brand small{color:#9b8a69;letter-spacing:1.25px}
+.connection{gap:12px}
+.connection b{font-size:9px;letter-spacing:1.4px}
+.connection .on{color:#5bd5a3!important}
+.connection button,.record{
+  border:1px solid #554125;background:#17130c;color:#e9d3a4;
+  border-radius:8px;transition:border-color .18s,background .18s
+}
+.connection button:hover,.record:hover{border-color:var(--gold);background:#21190d}
+.department-nav{
+  top:0;margin:0 -2px 18px;padding:10px 2px;
+  background:rgba(8,8,7,.94);border-bottom:1px solid #3b2d1b;
+  backdrop-filter:blur(18px)
+}
+.department-nav a{
+  padding:9px 12px;border:1px solid #342817;border-radius:6px;
+  background:#100e0a;color:#cbb88e;font-size:8px;letter-spacing:1px;
+  transition:all .18s
+}
+.department-nav a:hover{border-color:#b58b48;background:#1d170d;color:#f5d99d}
+.panel{
+  position:relative;overflow:hidden;padding:22px;
+  border:1px solid #342919;border-radius:13px;
+  background:linear-gradient(150deg,rgba(24,21,15,.98),rgba(11,11,10,.99) 72%);
+  box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px rgba(255,224,164,.035)
+}
+.panel:before{
+  content:"";position:absolute;left:0;right:0;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(216,173,91,.26),transparent);
+  pointer-events:none
+}
+.heading{margin-bottom:17px}
+.heading label,.group-title b,.settlement-intel-head b{
+  color:#dfbd79;letter-spacing:1.25px
+}
+.heading small{color:#94866d;font-size:8px;letter-spacing:1.05px}
+.price h1{
+  margin:16px 0 22px;font-size:clamp(38px,5.2vw,58px);
+  font-weight:800;letter-spacing:-2.8px;color:#f6eddd;
+  font-variant-numeric:tabular-nums
+}
+.stats>div{
+  padding:13px 12px;border:1px solid #342a1b;border-radius:8px;
+  background:linear-gradient(145deg,#17140e,#0d0c09)
+}
+.stats small{color:#998b70;font-size:8px;letter-spacing:1.05px}
+.stats b,.stats input{color:#eee2c9;font-size:12px;font-variant-numeric:tabular-nums}
+.price nav{border:1px solid #3d2e1a;border-radius:7px;background:#0b0a08;padding:3px}
+.price nav button{border-radius:5px;padding:8px 14px;color:#a99a7e}
+.price nav .selected{background:linear-gradient(135deg,#efd08b,#b98538);color:#171108}
+.feed{color:#7dc9a7;font-size:8px;letter-spacing:.65px}
+.chart,.evolution-chart{
+  border:1px solid #332919;border-radius:9px;background:#090907
+}
+.candle-workspace,.chart-diagnostics,.scenario-panel,.opportunity-panel,.reasoning-panel{
+  border-color:#4b3920;
+  background:linear-gradient(145deg,#18140d,#0b0a08 76%)
+}
+.candle-workspace .chart{background:#080806;border-color:#302618}
+.chart-workspace-head{align-items:center}
+.forecast-state b{color:var(--gold-bright)}
+.chart-forecast-note{color:#a99a7d}
+.indicator-legend{color:#b2a487}
+.livelean{
+  border-radius:11px;padding:20px 22px;
+  box-shadow:0 12px 30px rgba(0,0,0,.25),inset 0 1px #ffffff08
+}
+.livelean.leandown{border-color:#663039;background:linear-gradient(110deg,#271316,#100d0c 78%)}
+.livelean:not(.leandown):not(.leanneutral){border-color:#24513f;background:linear-gradient(110deg,#10251c,#100e0b 78%)}
+.livelean.leanneutral{border-color:#594526;background:linear-gradient(110deg,#21190d,#100e0b 78%)}
+.leanmain h2{font-size:29px;letter-spacing:.2px}
+.leanmain p{color:#b1a58d}
+.leanicon{border-radius:9px}
+.leanmeter .confidence{height:6px;background:#2a2419}
+.confidence i{background:linear-gradient(90deg,#98702e,#e5bd70)}
+.leandown .confidence i{background:linear-gradient(90deg,#8b3542,#ed6873)}
+.ko-grid{gap:12px}
+.kalshi-outcome{border:1px solid #4b3920;background:linear-gradient(135deg,#19150d,#0b0b09)}
+.early-signal-card,.ko-metrics>div{
+  border:1px solid #342a1b;border-radius:8px;background:#0d0c09
+}
+.early-signal-head span,.early-signal-foot span,.ko-metrics small{color:#a29478}
+.ko-main strong{font-weight:800;letter-spacing:-1.6px}
+.ko-foot{color:#a99b80}
+.indicator-group,.reasoning-side,.settlement-intelligence{
+  border-color:#3a2d1b;border-radius:9px;background:linear-gradient(145deg,#17130c,#0b0a08)
+}
+.evidence-item,.settlement-evidence,.contract-quote,.entry-primary,.entry-targets,.diagnostic-card,.scenario-card{
+  border-color:#33291b;border-radius:8px;background:#0d0c09
+}
+.evidence-item small,.settlement-evidence>small,.contract-quote span{color:#a29376}
+.evidence-item b,.settlement-evidence>div b{color:#eee3ce}
+.evidence-item span,.settlement-evidence>span{color:#aaa08d}
+.reasoning-summary,.scenario-summary{border-color:#3a2d1b;background:#0d0b08}
+.reasoning-side h3{color:#ddc99e}
+.reasoning-item>b{color:#eee4d1}
+.reasoning-item p,.reasoning-empty{color:#aaa08e}
+.scenario-card-head>b{color:#e0d1b3}
+.scenario-card-head>strong{color:#e6bd70}
+.scenario-state{border-color:#49391f;color:#b9a47a}
+.scenario-track{background:#2b2419}
+.scenario-track i{background:linear-gradient(90deg,#8c6429,#e3b961)}
+.contract-quote strong,.entry-primary>strong{color:#f0e5d0;font-variant-numeric:tabular-nums}
+.target-track{background:#2a2419}
+.target-track i{background:linear-gradient(90deg,#8d672e,#d9ad5b)}
+.exit-status{border-color:#3a2d1b;background:#15120c;color:#d8c9a8}
+.flip-panel{border-color:#49371e;background:linear-gradient(115deg,#1a150d,#0b0a08 72%)}
+.flip-copy b{color:#e4bd73}
+.sourcechips span{border-color:#42331e;background:#151109;color:#d1bd91}
+.seal-check{border-color:#342a1b;background:#0d0c09}
+.seal-check>span{color:#e0d4bd}
+.seal-check>small{color:#a2967f}
+.seal{border-radius:10px}
+.upseal{border-color:#28634b;background:#10251c}
+.downseal{border-color:#6b3039;background:#281316}
+.level,.kv{border-bottom-color:#302719;color:#b3a58a}
+.level b,.kv b{color:#eee3cf;font-variant-numeric:tabular-nums}
+.pressurebar{background:#803b43}
+.pressurebar i{background:#389c76}
+table{min-width:700px}
+th{color:#a29273;border-bottom-color:#3a2d1b}
+td{border-bottom-color:#ffffff0d;color:#d4cbb9}
+td:first-child{color:#f0e5d1}
+.evolution-chart{background:#090907;border-color:#342a1b}
+.evolution-head,.evolution-row{color:#b5a78c}
+.evolution-head b{color:#eee2ca}
+footer{padding-top:17px;border-top:1px solid #2b2115;color:#897c64}
+footer span{color:#8d816b}
+.error{padding:12px 14px;border:1px solid #67333a;border-radius:8px;background:#1c1011}
+button,a{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #d8ad5b;outline-offset:3px}
+@media(max-width:900px){
+  .shell{padding:18px 16px 32px}
+  .panel{padding:18px}
+  .ko-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:760px){
+  .shell{padding:11px 10px 24px}
+  header{min-height:58px;margin-bottom:12px;padding-bottom:12px}
+  .brand{font-size:10px;letter-spacing:1.7px;gap:9px}
+  .brand i{width:29px;height:29px}
+  .brand small{font-size:7px;letter-spacing:.8px}
+  .connection b{font-size:8px}
+  .department-nav{margin:0 -10px 13px;padding:8px 10px}
+  .department-nav a{padding:8px 10px;font-size:7px}
+  .panel{padding:14px;border-radius:10px}
+  .price h1{font-size:35px;letter-spacing:-1.8px;margin:13px 0 17px}
+  .stats{gap:6px}
+  .stats>div{padding:9px 7px;border-radius:6px}
+  .stats small{font-size:7px;letter-spacing:.55px}
+  .stats b,.stats input{font-size:9px}
+  .price nav button{padding:7px 11px}
+  .heading{align-items:flex-start}
+  .heading small{font-size:7px}
+  .leanmain h2{font-size:25px}
+  .leanmain p{font-size:10px}
+  .livelean{padding:15px}
+  .ko-grid{grid-template-columns:1fr;gap:10px}
+  .ko-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .evidence-grid{gap:7px}
+  .evidence-item{padding:9px}
+  .contract-quote{padding:10px}
+  .contract-quote strong{font-size:19px}
+  .scenario-card{padding:11px}
+  footer{line-height:1.6}
+}
+@media(max-width:360px){
+  .shell{padding-left:8px;padding-right:8px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stats>div:first-child{grid-column:1/-1}
+  .ko-metrics{grid-template-columns:1fr 1fr}
+}
+
+/* Compact regime-weight diagnostics. */
+.regime-adaptation{
+  margin-top:15px;padding:13px 14px;border:1px solid #3a2d1b;border-radius:9px;
+  background:linear-gradient(135deg,#17130c,#0c0b09)
+}
+.regime-adaptation-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px
+}
+.regime-adaptation-head b{font-size:9px;letter-spacing:1.15px;color:#dfbd79}
+.regime-adaptation-head small{font-size:7px;letter-spacing:.75px;color:#92846a}
+.regime-adaptation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.regime-weight-card{
+  min-width:0;padding:10px;border:1px solid #302719;border-radius:7px;background:#0b0a08;
+  display:flex;flex-direction:column;gap:5px
+}
+.regime-weight-card b{font-size:9px;color:#eee1c6;letter-spacing:.45px}
+.regime-weight-card span{font-size:8px;line-height:1.45;color:#a89b81}
+@media(max-width:760px){
+  .regime-adaptation{padding:11px}
+  .regime-adaptation-head{align-items:flex-start;flex-direction:column;gap:4px}
+  .regime-adaptation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .regime-weight-card{padding:8px}
+}
+
+
+/* Command-centre redesign: new decision-first hierarchy, not a color-only reskin. */
+.hero#command-center{display:grid!important;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr)!important;gap:14px;align-items:stretch}
+.hero#command-center>.price{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.command-prediction{min-width:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(18px,2.2vw,28px);border-color:#6b5128;background:radial-gradient(ellipse at 90% 0%,#3b2a1240,transparent 55%),linear-gradient(145deg,#19140c,#090908 78%)}
+.command-kicker{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#d8bd82;font:800 9px 'DM Mono';letter-spacing:1.25px}
+.command-live,.command-wait{padding:5px 8px;border:1px solid #4b3920;border-radius:5px;color:#a99a7e;font-size:7px}
+.command-live{border-color:#276148;color:#6ed5a6;background:#10251b}
+.command-direction{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:25px 0 18px}
+.command-direction small,.command-metrics small{display:block;color:#a99a7e;font:700 8px 'DM Mono';letter-spacing:.9px}
+.command-direction h2{margin:8px 0 5px;font:800 clamp(34px,4vw,48px) 'DM Mono';letter-spacing:-2px}
+.command-direction p{max-width:440px;margin:0;color:#b6aa93;font-size:10px;line-height:1.55}
+.command-strength{flex:0 0 88px;width:88px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #6b5128;border-radius:50%;background:#0c0a07;box-shadow:inset 0 0 24px #d9ad5510}
+.command-strength strong{color:#f0d28b;font:800 25px 'DM Mono'}
+.command-strength span{margin-top:3px;color:#96866a;font:6px 'DM Mono';text-align:center}
+.command-divider{height:1px;background:linear-gradient(90deg,#6b5128,transparent);margin:2px 0 15px}
+.command-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.command-metrics>div{min-width:0;padding:11px 9px;border:1px solid #342a1b;border-radius:8px;background:#0b0a08}
+.command-metrics b{display:block;margin:9px 0 4px;color:#f0e4cd;font:800 17px 'DM Mono';overflow-wrap:anywhere}
+.command-metrics span{display:block;color:#988b73;font-size:8px;line-height:1.4}
+.command-foot{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:13px;padding:11px 12px;border:1px solid #3b2d1b;border-radius:8px;background:#0c0a07}
+.command-foot span{color:#a99a7e;font:700 8px 'DM Mono';letter-spacing:.8px}.command-foot b{font:800 10px 'DM Mono';text-align:right}
+.command-disclaimer{margin:12px 0 0;color:#817660;font-size:8px;line-height:1.55}
+@media(max-width:900px){.hero#command-center{grid-template-columns:1fr!important}.command-prediction{min-height:unset}}
+@media(max-width:560px){.command-prediction{padding:15px}.command-direction{margin:20px 0 14px}.command-strength{flex-basis:72px;width:72px;height:72px}.command-strength strong{font-size:21px}.command-metrics{grid-template-columns:1fr 1fr}.command-metrics>div:last-child{grid-column:1/-1}}
+/* Stronger section rhythm and responsive diagnostic workspaces. */
+.candle-workspace{margin-top:2px}.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.lower>.panel{min-width:0;margin:0}
+.panel{scroll-margin-top:72px}.department-nav{box-shadow:0 10px 24px #0007}
+@media(max-width:760px){.lower{grid-template-columns:1fr;gap:10px}.command-kicker{font-size:8px}}
+
+
+/* V2: editorial trading workstation — new hierarchy, not a reskin */
+.shell{display:flex;flex-direction:column;gap:16px;max-width:1540px;padding:22px 26px 48px}
+.shell>header{order:0;position:sticky;top:0;z-index:30;background:#090a0c;padding:13px 0;border-bottom:1px solid #292722}
+.department-nav{order:1;display:flex;gap:6px;overflow-x:auto;position:sticky;top:58px;z-index:25;padding:8px 0 12px;background:#090a0c;border:0;box-shadow:none}
+.department-nav a{padding:8px 12px;border:1px solid #292a2d;border-radius:6px;background:#111316;color:#aeb2b8;font-size:9px;letter-spacing:.5px;white-space:nowrap}
+.department-nav a:first-child{border-color:#8a6a32;color:#f1d18b}
+.hero{order:2;display:grid!important;grid-template-columns:minmax(280px,.82fr) minmax(430px,1.18fr)!important;gap:14px;margin:0}
+.hero>.panel{margin:0;min-width:0}
+.price{background:linear-gradient(135deg,#17191c,#101113 65%);border:1px solid #33363a;padding:25px}
+.price h1{font-size:clamp(36px,5vw,58px);letter-spacing:-2px;margin:18px 0 25px}
+.price .stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.price .stats>div{padding:13px;background:#0c0e10;border:1px solid #292d31;border-radius:8px}
+.price .stats>div:first-child{grid-column:1/-1}
+.price .stats b{font-size:17px}
+.price nav{margin-top:18px}
+.command-prediction{background:#111315;border:1px solid #383a3d;padding:25px}
+.command-direction{margin:26px 0 22px}
+.command-direction h2{font-size:clamp(48px,6vw,72px);line-height:.95}
+.command-strength{border-radius:12px;width:100px;height:100px;flex-basis:100px}
+.command-metrics>div{background:#0b0d0f;border-color:#303337}
+.command-foot{background:#191a1b;border-color:#51432a}
+.candle-workspace{order:3;margin:0;background:#101214;border-color:#34373a;padding:20px}
+.candle-workspace .chart{background:#0b0d0f;border:1px solid #282c30;border-radius:10px;padding:14px}
+.momentum-intelligence{order:4;margin:0}
+.tug-panel{order:5;margin:0}
+#settlement{order:6;margin:0}
+.lean-pair{order:7;display:contents}
+.lean-pair>.livelean{order:7;margin:0}
+.lean-pair>.strikelean{order:8;margin:0}
+.price-action-panel{order:9;margin:0}
+.signal{order:10;margin:0}
+.mtf{order:11;margin:0}
+#market-path{order:12}
+#scenarios{order:13}
+#chart-diagnostics{order:14}
+#contracts{order:15}
+#risk-center{order:16}
+.lower{display:contents}
+.lower>.panel{margin:0}
+.lower>.certified{order:17}
+.lower>.plan{order:18}
+.lower>.panel:not(.certified):not(.plan){order:19}
+.lower>.evolution{order:20}
+#performance{order:20}
+.shell>footer{order:99;margin-top:18px}
+.panel{border-radius:12px;box-shadow:0 8px 28px #0003}
+.heading{margin-bottom:18px}
+.heading label{font-size:11px;letter-spacing:1.2px}
+.evidence-grid{gap:9px}
+.evidence-item{padding:13px;background:#111416;border:1px solid #292d30;border-radius:7px}
+.evidence-item small{font-size:8px;letter-spacing:.65px}
+.evidence-item b{font-size:12px;line-height:1.35}
+.evidence-item span{font-size:9px;line-height:1.5}
+.tug-grid{gap:12px}
+.tug-card{background:#111416;border:1px solid #303438;border-radius:9px;padding:16px}
+.ko-grid{gap:14px}
+.ko-main,.early-signal-card{border-radius:10px}
+.settlement-intelligence{margin-top:20px;padding-top:16px;border-top:1px solid #303236}
+.indicator-groups{gap:18px}
+.indicator-group{padding:14px;background:#0d0f11;border:1px solid #292d30;border-radius:9px}
+.indicator-group .group-title{margin-bottom:12px}
+.tablewrap{border:1px solid #303438;border-radius:8px;overflow:auto}
+table{min-width:620px}
+@media(max-width:980px){
+ .shell{padding:14px 14px 36px;gap:12px}
+ .hero{grid-template-columns:1fr!important}
+ .department-nav{top:54px}
+}
+@media(max-width:620px){
+ .shell{padding:10px 10px 28px;gap:10px}
+ .shell>header{position:relative}
+ .department-nav{position:relative;top:auto;margin:0 -2px}
+ .hero{gap:10px}
+ .price,.command-prediction,.candle-workspace{padding:15px}
+ .price h1{font-size:38px;margin:14px 0 18px}
+ .price .stats{grid-template-columns:1fr 1fr}
+ .price .stats>div{padding:10px}
+ .price .stats b{font-size:13px}
+ .command-direction{align-items:flex-start;margin:20px 0 16px}
+ .command-direction h2{font-size:48px}
+ .command-strength{width:76px;height:76px;flex-basis:76px}
+ .command-metrics{grid-template-columns:1fr 1fr}
+ .command-metrics>div:last-child{grid-column:auto}
+ .tug-grid,.momentum-intel-grid{grid-template-columns:1fr}
+ .panel{padding:14px}
+ .heading{align-items:flex-start;gap:8px}
+ .chart{padding:7px!important}
+ .indicator-chart{height:245px}
+}
+
+
+/* Command workstation v3: purpose-built information architecture */
+main.shell{
+ display:grid!important;grid-template-columns:minmax(0,1.55fr) minmax(320px,.85fr);
+ grid-template-areas:
+ "top top" "nav nav" "snapshot decision" "chart chart"
+ "flow momentum" "settlement risk" "structure structure"
+ "forecast scenarios" "diagnostics contracts" "reversal reversal"
+ "reasoning reasoning" "timeframes timeframes" "extras extras" "evolution evolution" "foot foot";
+ gap:14px;max-width:1600px;margin:0 auto;padding:20px 24px 50px;align-items:start;
+}
+main.shell>header{grid-area:top;position:relative;top:auto;margin:0;padding:12px 0 16px;border-bottom:1px solid #30343a;background:transparent}
+main.shell>.department-nav{grid-area:nav;position:relative;top:auto;margin:0;padding:0 0 6px;background:transparent;box-shadow:none;display:flex;gap:7px;overflow-x:auto}
+main.shell>.department-nav a{background:#12161b;border:1px solid #2c333b;border-radius:5px;padding:9px 12px;color:#aeb8c3;font-size:9px}
+main.shell>.hero{display:contents}
+main.shell>.hero>.price{grid-area:snapshot}
+main.shell>.hero>.command-prediction{grid-area:decision}
+main.shell>#live-candle-chart{grid-area:chart}
+main.shell>#momentum-intelligence{grid-area:momentum}
+main.shell>#tug-of-war{grid-area:flow}
+main.shell>#settlement{grid-area:settlement}
+main.shell>#market-path{grid-area:forecast}
+main.shell>#scenarios{grid-area:scenarios}
+main.shell>#chart-diagnostics{grid-area:diagnostics}
+main.shell>#contracts{grid-area:contracts}
+main.shell>#risk-center{grid-area:risk}
+main.shell>#price-action-intelligence{grid-area:structure}
+main.shell>.settlement-reversal-panel{grid-area:reversal}
+main.shell>.reasoning-panel{grid-area:reasoning}
+main.shell>.mtf{grid-area:timeframes}
+main.shell>.lower{display:contents}
+main.shell>.lower>.certified{grid-area:extras}
+main.shell>.lower>.plan{grid-area:extras}
+main.shell>.lower>.panel{grid-area:extras}
+main.shell>#performance{grid-area:evolution}
+main.shell>footer{grid-area:foot}
+main.shell>.panel,main.shell>.price,main.shell>.command-prediction{
+ min-width:0;margin:0!important;border:1px solid #2b333c;border-radius:10px;
+ background:#11161c;box-shadow:0 8px 24px #0003;padding:19px;
+}
+main.shell>.hero>.price,main.shell>.hero>.command-prediction{height:100%}
+main.shell>.hero>.price{background:linear-gradient(145deg,#18212a,#10151b 70%);border-color:#35414d}
+main.shell>.hero>.command-prediction{background:linear-gradient(145deg,#1b1c1c,#11161c 70%);border-color:#66512f}
+main.shell .heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #29313a}
+main.shell .heading label,main.shell .heading>div>label{font-size:11px;letter-spacing:1px;color:#e1e5e9}
+main.shell .heading small{font-size:8px;line-height:1.5;color:#8e9ba8}
+main.shell .price>label{color:#aab7c4;font-size:10px;letter-spacing:1.1px}
+main.shell .price h1{font-size:clamp(34px,4vw,52px);letter-spacing:-1.8px;margin:15px 0 22px}
+main.shell .price .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+main.shell .price .stats>div{min-width:0;background:#0d1217;border:1px solid #29333d;border-radius:7px;padding:11px}
+main.shell .price .stats>div:first-child{grid-column:1/-1}
+main.shell .price .stats small{font-size:8px;letter-spacing:.6px;color:#8d9aa6}
+main.shell .price .stats b{display:block;font-size:15px;margin-top:5px;overflow-wrap:anywhere}
+main.shell .price nav{margin:15px 0 0;display:flex;gap:5px}
+main.shell .price nav button{padding:7px 12px;background:#0c1116;border:1px solid #303a44;border-radius:5px;color:#b5c0ca}
+main.shell .price nav button.selected{background:#d2a34c;color:#111;border-color:#d2a34c}
+main.shell .feed{font-size:9px;color:#8c99a5;line-height:1.5;margin:12px 0 0}
+main.shell .command-direction{margin:20px 0 17px}
+main.shell .command-direction h2{font-size:clamp(43px,5vw,62px);letter-spacing:-2px}
+main.shell .command-direction p{font-size:11px;color:#aab3bb}
+main.shell .command-strength{width:82px;height:82px;flex-basis:82px;border-radius:10px;background:#0c1116}
+main.shell .command-metrics{gap:7px}
+main.shell .command-metrics>div{padding:10px 8px;background:#0d1217;border:1px solid #303943;border-radius:6px}
+main.shell .command-metrics b{font-size:16px;margin:8px 0 3px}
+main.shell .command-metrics small{font-size:7px;line-height:1.35}
+main.shell .command-foot{margin-top:10px;padding:10px;background:#0d1217}
+main.shell .command-disclaimer{font-size:8px;line-height:1.55;color:#84909a}
+main.shell .candle-workspace{padding:18px}
+main.shell .candle-workspace .chart{background:#0c1116;border:1px solid #2b3540;border-radius:8px;padding:12px}
+main.shell .indicator-chart{height:clamp(260px,32vw,420px)}
+main.shell .charthead{display:flex;justify-content:space-between;gap:10px;align-items:center}
+main.shell .charthead label{font-size:9px;letter-spacing:.7px;color:#b8c4ce}
+main.shell .charthead span{font-size:8px;color:#82909c}
+main.shell .indicator-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:8px;color:#9da8b1}
+main.shell .chartstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+main.shell .chartstats>span{padding:10px;background:#111820;border:1px solid #29333d;border-radius:6px;font-size:8px;color:#8e9ba6}
+main.shell .chartstats b{display:block;color:#e4e8ec;font-size:11px;margin-top:5px}
+main.shell .panel p.muted,main.shell .muted{color:#8996a2;font-size:9px;line-height:1.6}
+main.shell .tug-grid,main.shell .momentum-intel-grid{grid-template-columns:1fr;gap:8px}
+main.shell .tug-card,main.shell .momentum-intel-card{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:12px}
+main.shell .tug-card-head b,main.shell .momentum-intel-head b{font-size:9px;letter-spacing:.7px}
+main.shell .tug-amounts{margin-top:10px}
+main.shell .tug-status{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:12px;margin-top:10px}
+main.shell .evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+main.shell .evidence-item{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:11px;min-width:0}
+main.shell .evidence-item small{font-size:7px;letter-spacing:.65px;color:#8996a2}
+main.shell .evidence-item b{font-size:11px;line-height:1.4}
+main.shell .evidence-item span{font-size:9px;line-height:1.5;color:#a4afb8}
+main.shell .diagnostic-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+main.shell .diagnostic-card{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:12px;min-width:0}
+main.shell .diagnostic-row{gap:8px;padding:7px 0;border-bottom:1px solid #202a33}
+main.shell .diagnostic-row span{font-size:7px;color:#81909d}
+main.shell .diagnostic-row b{font-size:8px;text-align:right}
+main.shell .scenario-grid{grid-template-columns:1fr;gap:8px}
+main.shell .scenario-card{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:12px}
+main.shell .contract-quote-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+main.shell .contract-quote{background:#0d1319;border:1px solid #29343e;border-radius:7px;padding:11px}
+main.shell .flip-grid{grid-template-columns:1fr}
+main.shell .lower{display:contents}
+main.shell .evolution-chart{height:130px}
+main.shell footer{margin-top:4px;padding:16px 0;border-top:1px solid #29313a;color:#87939e;font-size:8px}
+@media(max-width:1050px){
+ main.shell{grid-template-columns:minmax(0,1fr) minmax(290px,.9fr);padding:15px;gap:11px}
+ main.shell .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ main.shell{display:flex!important;flex-direction:column;gap:10px;padding:10px;width:100%}
+ main.shell>header{width:100%;padding:8px 2px 12px}
+ main.shell>.department-nav{width:100%;position:relative;top:auto;flex-wrap:nowrap}
+ main.shell>.hero{display:contents}
+ main.shell>.hero>.price,main.shell>.hero>.command-prediction{width:100%;height:auto}
+ main.shell>.panel,main.shell>.price,main.shell>.command-prediction{width:100%;padding:13px;border-radius:8px}
+ main.shell .price h1{font-size:38px}
+ main.shell .price .stats{grid-template-columns:1fr 1fr}
+ main.shell .price .stats>div:first-child{grid-column:1/-1}
+ main.shell .command-direction h2{font-size:47px}
+ main.shell .command-strength{width:70px;height:70px;flex-basis:70px}
+ main.shell .command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main.shell .command-metrics>div:last-child{grid-column:1/-1}
+ main.shell .indicator-chart{height:250px}
+ main.shell .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main.shell .evidence-grid,main.shell .diagnostic-grid{grid-template-columns:1fr}
+ main.shell .contract-quote-grid{grid-template-columns:1fr 1fr}
+ main.shell .tug-grid,main.shell .momentum-intel-grid{grid-template-columns:1fr}
+ main.shell .heading{gap:8px}
+ main.shell .heading small{text-align:right}
+ main.shell .price-action-panel .settlement-zone-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+}
+
+
+/* V4: sequential briefing flow — scan from step 1 to the final decision. */
+main.shell{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-template-areas:
+ "top" "nav" "snapshot" "decision" "chart" "flow" "momentum" "structure"
+ "settlement" "technical" "strikelean" "forecast" "scenarios" "risk" "reversal"
+ "reasoning" "diagnostics" "contracts" "timeframes" "seal" "setup"
+ "pressure" "evolution" "foot";
+ gap:13px;max-width:1180px;padding:20px clamp(12px,2.5vw,30px) 48px;
+}
+main.shell>.hero{display:contents!important}
+main.shell>.hero>.price{grid-area:snapshot}
+main.shell>.hero>.command-prediction{grid-area:decision}
+main.shell>#live-candle-chart{grid-area:chart}
+main.shell>#tug-of-war{grid-area:flow}
+main.shell>#momentum-intelligence{grid-area:momentum}
+main.shell>#price-action-intelligence{grid-area:structure}
+main.shell>#settlement{grid-area:settlement}
+main.shell>.lean-pair{display:contents!important}
+main.shell>.lean-pair>.livelean{grid-area:technical}
+main.shell>#market-path{grid-area:forecast}
+main.shell>#scenarios{grid-area:scenarios}
+main.shell>#risk-center{grid-area:risk}
+main.shell>.settlement-reversal-panel{grid-area:reversal}
+main.shell>.reasoning-panel{grid-area:reasoning}
+main.shell>#chart-diagnostics{grid-area:diagnostics}
+main.shell>#contracts{grid-area:contracts}
+main.shell>.mtf{grid-area:timeframes}
+main.shell>.lower{display:contents!important}
+main.shell>.lower:first-of-type>.certified{grid-area:seal}
+main.shell>.lower:first-of-type>.plan{grid-area:setup}
+main.shell>.lower:last-of-type>.panel{grid-area:pressure}
+main.shell>#performance{grid-area:evolution}
+main.shell>footer{grid-area:foot}
+main.shell>.panel,main.shell>.price,main.shell>.command-prediction{
+ width:100%;min-width:0;margin:0!important;padding:clamp(15px,2vw,23px);
+ border:1px solid #303944;border-radius:11px;background:#11161c;
+}
+main.shell>.hero>.price{background:linear-gradient(135deg,#18212a,#10151b 70%)}
+main.shell>.hero>.command-prediction{background:linear-gradient(135deg,#1b1c1c,#11161c 70%)}
+main.shell>.candle-workspace{padding:clamp(12px,1.8vw,20px)}
+main.shell .heading{margin-bottom:15px}
+main.shell>.panel::before,main.shell>.price::before,main.shell>.command-prediction::before{
+ display:block;margin:0 0 12px;color:#d6ad62;font:800 9px 'DM Mono',monospace;
+ letter-spacing:1.25px;text-transform:uppercase;
+}
+main.shell>.hero>.price::before{content:"STEP 01  /  MARKET SNAPSHOT"}
+main.shell>.hero>.command-prediction::before{content:"STEP 02  /  FIRST READ — WHAT IS THE ENGINE SAYING?"}
+main.shell>#live-candle-chart::before{content:"STEP 03  /  READ THE PRICE ACTION"}
+main.shell>#tug-of-war::before{content:"STEP 04  /  WHO IS BUYING AND SELLING? · SPOT FLOW"}
+main.shell>#momentum-intelligence::before{content:"STEP 05  /  IS MOMENTUM CONFIRMING?"}
+main.shell>#price-action-intelligence::before{content:"STEP 06  /  SUPPORT, RESISTANCE AND REJECTIONS"}
+main.shell>#settlement::before{content:"STEP 07  /  KALSHI SETTLEMENT PROBABILITY"}
+main.shell>.lean-pair>.livelean::before{content:"STEP 08  /  OVERALL TECHNICAL LEAN"}
+main.shell>#market-path::before{content:"STEP 09  /  POSSIBLE NEXT PRICE PATH"}
+main.shell>#scenarios::before{content:"STEP 10  /  ALTERNATE MARKET SCENARIOS"}
+main.shell>#risk-center::before{content:"STEP 11  /  REVERSAL AND FLIP RISK"}
+main.shell>.settlement-reversal-panel::before{content:"STEP 12  /  SETTLEMENT STABILITY CHECK"}
+main.shell>.reasoning-panel::before{content:"STEP 13  /  WHY THE ENGINE LEANS THIS WAY"}
+main.shell>#chart-diagnostics::before{content:"STEP 14  /  DEEP INDICATOR DIAGNOSTICS"}
+main.shell>#contracts::before{content:"STEP 15  /  KALSHI CONTRACT AND ENTRY OPPORTUNITY"}
+main.shell>.mtf::before{content:"STEP 16  /  MULTI-TIMEFRAME AGREEMENT"}
+main.shell>.lower:first-of-type>.certified::before{content:"STEP 17  /  STRICT UP OR DOWN CONFIRMATION"}
+main.shell>.lower:first-of-type>.plan::before{content:"STEP 18  /  REFERENCE LEVELS AND INVALIDATION"}
+main.shell>.lower:last-of-type>.panel::before{content:"STEP 19  /  SPOT PRESSURE SUMMARY"}
+main.shell>#performance::before{content:"STEP 20  /  HOW THE READ EVOLVED THIS ROUND"}
+main.shell>.lower>.panel{width:100%;min-width:0}
+main.shell>footer{margin-top:8px;padding-top:16px}
+@media(max-width:760px){
+ main.shell{grid-template-columns:minmax(0,1fr)!important;gap:10px;padding:10px 10px 28px}
+ main.shell>.panel,main.shell>.price,main.shell>.command-prediction{padding:14px}
+ main.shell>.department-nav{position:sticky;top:0;z-index:25}
+ main.shell .command-direction{align-items:flex-start}
+}
+
+/* Sequential layout selector corrections. */
+main.shell>.lean-pair>.strikelean{grid-area:strikelean}
+main.shell>.lower:has(>.certified)>.certified{grid-area:seal}
+main.shell>.lower:has(>.plan)>.plan{grid-area:setup}
+main.shell>.lower:has(>.evolution)>.panel{grid-area:pressure}
+main.shell>.lower:first-of-type>.certified,main.shell>.lower:first-of-type>.plan,
+main.shell>.lower:last-of-type>.panel{grid-area:auto}
+main.shell>.lean-pair>.strikelean::before{content:"STEP 09  /  KALSHI STRIKE-SIDE LEAN"}
+main.shell>#market-path::before{content:"STEP 10  /  POSSIBLE NEXT PRICE PATH"}
+main.shell>#scenarios::before{content:"STEP 11  /  ALTERNATE MARKET SCENARIOS"}
+main.shell>#risk-center::before{content:"STEP 12  /  REVERSAL AND FLIP RISK"}
+main.shell>.settlement-reversal-panel::before{content:"STEP 13  /  SETTLEMENT STABILITY CHECK"}
+main.shell>.reasoning-panel::before{content:"STEP 14  /  WHY THE ENGINE LEANS THIS WAY"}
+main.shell>#chart-diagnostics::before{content:"STEP 15  /  DEEP INDICATOR DIAGNOSTICS"}
+main.shell>#contracts::before{content:"STEP 16  /  KALSHI CONTRACT AND ENTRY OPPORTUNITY"}
+main.shell>.mtf::before{content:"STEP 17  /  MULTI-TIMEFRAME AGREEMENT"}
+main.shell>.lower:has(>.certified)>.certified::before{content:"STEP 18  /  STRICT UP OR DOWN CONFIRMATION"}
+main.shell>.lower:has(>.plan)>.plan::before{content:"STEP 19  /  REFERENCE LEVELS AND INVALIDATION"}
+main.shell>.lower:has(>.evolution)>.panel::before{content:"STEP 20  /  SPOT PRESSURE SUMMARY"}
+main.shell>#performance::before{content:"STEP 21  /  HOW THE READ EVOLVED THIS ROUND"}
+
+
+/* V5: executive prediction-first layout and restrained institutional cards. */
+main.shell{
+ grid-template-areas:
+ "top" "nav" "snapshot" "decision" "reversal" "chart" "flow" "momentum" "structure"
+ "settlement" "technical" "strikelean" "forecast" "scenarios" "risk"
+ "reasoning" "diagnostics" "contracts" "timeframes" "seal" "setup"
+ "pressure" "evolution" "foot"!important;
+ gap:10px!important;
+}
+main.shell>.hero>.price,
+main.shell>.hero>.command-prediction,
+main.shell>.panel,main.shell>.lean-pair>.livelean{
+ background:#11171d!important;
+ border:1px solid #2a333d!important;
+ border-radius:9px!important;
+ box-shadow:0 2px 10px rgba(0,0,0,.14)!important;
+}
+main.shell>.hero>.price{background:#121a21!important}
+main.shell>.hero>.command-prediction{background:#14191f!important}
+main.shell>.hero>.command-prediction{padding:clamp(16px,2vw,22px)!important}
+main.shell>.hero>.command-prediction .command-metrics>div,
+main.shell .price .stats>div,
+main.shell .tug-card,main.shell .momentum-intel-card,
+main.shell .evidence-item,main.shell .diagnostic-card,
+main.shell .scenario-card,main.shell .contract-quote,
+main.shell .tug-status{
+ background:#151d25!important;
+ border:1px solid #2a3540!important;
+ border-radius:6px!important;
+ box-shadow:none!important;
+}
+main.shell .command-direction{margin:12px 0!important}
+main.shell .command-direction h2{font-size:clamp(38px,4vw,52px)!important;letter-spacing:-1.5px!important}
+main.shell .command-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+main.shell .command-metrics>div{min-width:0;padding:11px!important}
+main.shell .command-metrics b{font-size:15px!important;margin:6px 0 2px!important}
+main.shell .command-foot{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#151d25!important;border:1px solid #2a3540;border-radius:6px;padding:10px 12px!important}
+main.shell .command-disclaimer{max-width:850px}
+main.shell>.settlement-reversal-panel{border-color:#3a4148!important;background:#141a20!important}
+main.shell>.settlement-reversal-panel .flip-grid{display:grid;grid-template-columns:minmax(110px,.35fr) minmax(0,1fr);gap:16px!important;align-items:center}
+main.shell>.settlement-reversal-panel .flip-copy{padding:0!important}
+main.shell>.panel::before,main.shell>.price::before,main.shell>.command-prediction::before{
+ font-size:8px!important;letter-spacing:1.1px!important;color:#b9a06f!important;margin-bottom:10px!important
+}
+main.shell .heading{margin-bottom:12px!important}
+main.shell .heading label,main.shell .heading>div>label{letter-spacing:.8px}
+main.shell .panel p,main.shell .panel span{overflow-wrap:anywhere}
+main.shell .panel{box-shadow:none}
+main.shell .sourcechips{gap:5px!important}
+main.shell .sourcechips span{border-radius:4px!important}
+@media(max-width:760px){
+ main.shell .command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ main.shell .command-metrics>div:last-child{grid-column:1/-1}
+ main.shell>.settlement-reversal-panel .flip-grid{grid-template-columns:1fr!important}
+ main.shell .command-direction h2{font-size:42px!important}
+}
+
+
+/* V6 — clean two-column intelligence workstation.
+   Rebuilds the page hierarchy without touching the engine or its readings. */
+main.shell{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)!important;
+ grid-auto-flow:row!important;
+ gap:14px!important;
+ width:min(1480px,100%)!important;
+ max-width:1480px!important;
+ margin:0 auto!important;
+ padding:22px clamp(14px,2.4vw,34px) 52px!important;
+ align-items:start!important;
+ background:#0b1015!important;
+}
+main.shell>header,
+main.shell>.department-nav{grid-column:1/-1!important}
+main.shell>.hero{display:contents!important}
+main.shell>.hero>.price{grid-column:1!important;grid-row:auto!important}
+main.shell>.hero>.command-prediction{grid-column:2!important;grid-row:auto!important}
+main.shell>#live-candle-chart{grid-column:1/-1!important}
+main.shell>#momentum-intelligence,
+main.shell>#price-action-intelligence,
+main.shell>#tug-of-war,
+main.shell>#settlement,
+main.shell>#market-path,
+main.shell>#scenarios,
+main.shell>#technical,
+main.shell>#risk-center,
+main.shell>.lean-pair>.livelean,
+main.shell>.lean-pair>.strikelean,
+main.shell>.settlement-reversal-panel,
+main.shell>.opportunity-panel,
+main.shell>#contracts,
+main.shell>.mtf{grid-column:span 1!important}
+main.shell>.lean-pair{display:contents!important}
+main.shell>.lower{display:contents!important}
+main.shell>.lower>.certified,
+main.shell>.lower>.plan,
+main.shell>.lower>.panel{grid-column:span 1!important}
+main.shell>.reasoning-panel,
+main.shell>#chart-diagnostics,
+main.shell>#performance,
+main.shell>footer{grid-column:1/-1!important}
+
+/* Reset the old single-column sequence and generated step banners. */
+main.shell>.panel::before,
+main.shell>.price::before,
+main.shell>.command-prediction::before{content:none!important;display:none!important}
+main.shell>.panel,
+main.shell>.hero>.price,
+main.shell>.hero>.command-prediction{
+ min-width:0!important;
+ margin:0!important;
+ padding:20px!important;
+ border:1px solid #26323d!important;
+ border-radius:12px!important;
+ background:#111922!important;
+ box-shadow:0 5px 18px rgba(0,0,0,.16)!important;
+}
+main.shell>.hero>.price{
+ background:linear-gradient(145deg,#15212b,#111922 72%)!important;
+ border-color:#344554!important;
+}
+main.shell>.hero>.command-prediction{
+ background:linear-gradient(145deg,#18232c,#111922 76%)!important;
+ border-color:#53603f!important;
+}
+main.shell>header{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ gap:18px!important;padding:10px 2px 17px!important;margin:0!important;
+ border:0!important;border-bottom:1px solid #25313b!important;background:transparent!important;
+}
+main.shell .brand{letter-spacing:1.4px!important}
+main.shell .brand small{display:block!important;margin-top:5px!important;color:#8293a1!important;letter-spacing:1.8px!important}
+main.shell .department-nav{
+ display:flex!important;gap:7px!important;overflow-x:auto!important;
+ padding:5px 0 12px!important;margin:0!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+}
+main.shell .department-nav a{
+ flex:0 0 auto!important;padding:8px 11px!important;
+ border:1px solid #263541!important;border-radius:7px!important;
+ background:#111922!important;color:#9eacb8!important;
+ font-size:9px!important;letter-spacing:.8px!important;
+}
+main.shell .department-nav a:hover{color:#e7edf2!important;border-color:#526779!important}
+main.shell .heading{
+ display:flex!important;align-items:flex-start!important;justify-content:space-between!important;
+ gap:12px!important;margin:0 0 16px!important;padding:0 0 13px!important;
+ border-bottom:1px solid #26333e!important;
+}
+main.shell .heading label,
+main.shell .command-kicker{font-size:10px!important;letter-spacing:1.25px!important;color:#d8e1e8!important}
+main.shell .heading small{display:block!important;margin-top:5px!important;color:#8293a1!important;font-size:9px!important;letter-spacing:.45px!important}
+main.shell .price h1{font-size:clamp(34px,4vw,48px)!important;letter-spacing:-1.8px!important;margin:16px 0 20px!important}
+main.shell .stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+main.shell .stats>div,
+main.shell .command-metrics>div,
+main.shell .tug-card,
+main.shell .momentum-intel-card,
+main.shell .evidence-item,
+main.shell .diagnostic-card,
+main.shell .scenario-card,
+main.shell .contract-quote,
+main.shell .tug-status,
+main.shell .entry-primary,
+main.shell .entry-meta,
+main.shell .reasoning-item,
+main.shell .indicator-group,
+main.shell .regime-weight-card{
+ background:#0e151c!important;border:1px solid #263541!important;
+ border-radius:8px!important;box-shadow:none!important;
+}
+main.shell .stats>div{padding:11px!important;min-width:0!important}
+main.shell .stats small,
+main.shell .command-metrics small{color:#8394a1!important;font-size:8px!important;letter-spacing:.8px!important}
+main.shell .stats b{display:block!important;margin-top:7px!important;font-size:15px!important}
+main.shell .command-kicker{display:flex!important;justify-content:space-between!important;gap:10px!important}
+main.shell .command-direction{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:18px!important;margin:20px 0!important}
+main.shell .command-direction h2{font-size:clamp(42px,5vw,62px)!important;line-height:.95!important;letter-spacing:-2px!important}
+main.shell .command-direction p{max-width:440px!important;color:#9aabb8!important;font-size:12px!important;line-height:1.55!important}
+main.shell .command-strength{min-width:94px!important;padding:13px!important;border:1px solid #30404b!important;border-radius:9px!important;background:#0d151c!important}
+main.shell .command-strength strong{font-size:30px!important}
+main.shell .command-divider{height:1px!important;background:#26343e!important;margin:15px 0!important}
+main.shell .command-metrics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+main.shell .command-metrics>div{padding:12px!important;min-width:0!important}
+main.shell .command-metrics b{display:block!important;margin:7px 0 4px!important;font-size:16px!important}
+main.shell .command-metrics span{font-size:9px!important;color:#91a0ab!important}
+main.shell .command-foot{display:flex!important;justify-content:space-between!important;gap:10px!important;padding:12px 0!important;margin-top:12px!important;border-top:1px solid #26343e!important;background:transparent!important}
+main.shell .command-disclaimer,
+main.shell .muted,
+main.shell .feed{color:#81909b!important;font-size:10px!important;line-height:1.55!important}
+main.shell .chart{padding:14px!important;border:1px solid #273640!important;border-radius:9px!important;background:#0d141a!important}
+main.shell .charthead{color:#9aabb7!important}
+main.shell .indicator-legend{display:flex!important;flex-wrap:wrap!important;gap:8px 14px!important;padding:12px 0!important}
+main.shell .chartstats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+main.shell .chartstats>span{padding:10px!important;border:1px solid #263541!important;border-radius:7px!important;background:#0e151c!important}
+main.shell .chartstats b{display:block!important;margin-top:5px!important}
+main.shell .momentum-intel-grid,
+main.shell .evidence-grid,
+main.shell .diagnostic-grid,
+main.shell .scenario-grid,
+main.shell .tug-grid{gap:9px!important}
+main.shell .momentum-intel-card,
+main.shell .evidence-item,
+main.shell .diagnostic-card,
+main.shell .scenario-card,
+main.shell .tug-card{padding:13px!important}
+main.shell .momentum-intel-metric,
+main.shell .diagnostic-row{border-color:#25323c!important}
+main.shell .settlement-zone-meta,
+main.shell .ko-grid,
+main.shell .entry-opportunity-grid{gap:8px!important}
+main.shell .settlement-zone-meta>span,
+main.shell .kv,
+main.shell .level{padding:10px!important;background:#0e151c!important;border:1px solid #263541!important;border-radius:7px!important}
+main.shell .sourcechips span{border-radius:5px!important}
+main.shell .panel p,
+main.shell .panel span{overflow-wrap:anywhere}
+main.shell button{border-radius:7px!important}
+main.shell footer{margin-top:8px!important;padding-top:15px!important;border-top:1px solid #263541!important}
+@media(max-width:900px){
+ main.shell{grid-template-columns:minmax(0,1fr)!important;gap:11px!important;padding:14px 12px 32px!important}
+ main.shell>.hero>.price,
+ main.shell>.hero>.command-prediction,
+ main.shell>#live-candle-chart,
+ main.shell>.panel,
+ main.shell>.lower>.certified,
+ main.shell>.lower>.plan,
+ main.shell>.lower>.panel,
+ main.shell>.reasoning-panel,
+ main.shell>#chart-diagnostics,
+ main.shell>#performance,
+ main.shell>footer{grid-column:1/-1!important}
+ main.shell .command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ main.shell .command-metrics>div:last-child{grid-column:1/-1}
+ main.shell .stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ main.shell .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ main.shell .department-nav{position:sticky!important;top:0!important;z-index:30!important;background:#0b1015!important}
+}
+@media(max-width:520px){
+ main.shell .stats{grid-template-columns:1fr!important}
+ main.shell .command-direction{align-items:flex-start!important}
+ main.shell .command-strength{min-width:78px!important}
+ main.shell .command-strength strong{font-size:25px!important}
+ main.shell .command-metrics{grid-template-columns:1fr 1fr!important}
+ main.shell .command-metrics>div:last-child{grid-column:1/-1}
+}
+
+
+/* V7 — chart-first sequence, then a consolidated prediction + reversal block. */
+main.shell>.hero{display:contents!important}
+main.shell>.hero>.price{grid-column:1/-1!important;order:2!important}
+main.shell>#live-candle-chart{grid-column:1/-1!important;order:3!important}
+main.shell>.command-prediction{grid-column:1/-1!important;order:4!important}
+main.shell>.lean-pair{display:contents!important}
+main.shell>.lean-pair>.livelean{grid-column:span 1!important;order:5!important}
+main.shell>.lean-pair>.strikelean{grid-column:span 1!important;order:6!important}
+main.shell>#risk-center{grid-column:span 1!important;order:7!important}
+main.shell>.settlement-reversal-panel{grid-column:span 1!important;order:8!important}
+main.shell>#settlement{grid-column:span 1!important;order:9!important}
+main.shell>#market-path{grid-column:span 1!important;order:10!important}
+main.shell>#scenarios{grid-column:span 1!important;order:11!important}
+main.shell>.opportunity-panel{grid-column:span 1!important;order:12!important}
+main.shell>#momentum-intelligence{order:20!important}
+main.shell>#price-action-intelligence{order:21!important}
+main.shell>#tug-of-war{order:22!important}
+main.shell>#chart-diagnostics{order:23!important}
+main.shell>.reasoning-panel{order:24!important}
+main.shell>.mtf{order:25!important}
+main.shell>.lower{display:contents!important}
+main.shell>.lower>.certified{order:26!important}
+main.shell>.lower>.plan{order:27!important}
+main.shell>.lower>.panel{order:28!important}
+main.shell>#performance{order:29!important}
+main.shell>footer{order:30!important}
+main.shell>header{order:0!important}
+main.shell>.department-nav{order:1!important}
+main.shell>.price{order:2!important}
+main.shell>.command-prediction{margin-top:0!important}
+main.shell>.command-prediction .command-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+@media(max-width:900px){
+ main.shell>.hero>.price,
+ main.shell>#live-candle-chart,
+ main.shell>.command-prediction,
+ main.shell>.lean-pair>.livelean,
+ main.shell>.lean-pair>.strikelean,
+ main.shell>#risk-center,
+ main.shell>.settlement-reversal-panel,
+ main.shell>#settlement,
+ main.shell>#market-path,
+ main.shell>#scenarios,
+ main.shell>.opportunity-panel{grid-column:1/-1!important}
+}
+
+/* Keep every unclassified panel after the prediction stack. */
+main.shell>.panel{order:40!important}
+main.shell>.hero{order:2!important}
+main.shell>.hero>.price{order:2!important}
+main.shell>#live-candle-chart{order:3!important}
+main.shell>.command-prediction{order:4!important}
+main.shell>.lean-pair>.livelean{order:5!important}
+main.shell>#risk-center{order:6!important}
+main.shell>.lean-pair>.strikelean{order:7!important}
+main.shell>#settlement{order:8!important}
+main.shell>.settlement-reversal-panel{order:9!important}
+main.shell>#market-path{order:10!important}
+main.shell>#scenarios{order:11!important}
+main.shell>.opportunity-panel{order:12!important}
+
+/* V8 — decision-desk architecture: separate technical direction from strike settlement. */
+:root{
+  color-scheme:dark;
+  --bg:#071018;--panel:#101c27;--line:#263b4c;--muted:#8fa5b5;
+  --text:#e6f0f6;--green:#48d9ad;--red:#ff7180;--gold:#e9b85f;
+  --surface:#132330;--surface-raised:#1a2d3b;--accent:#63b8d4;
+}
+html{scroll-behavior:smooth;scroll-padding-top:86px}
+body{background:radial-gradient(ellipse at 12% -10%,#183447 0,transparent 35%),linear-gradient(160deg,#071018,#09131c 55%,#071018);color:var(--text)}
+main.shell{
+  width:min(1600px,100%);max-width:1600px;margin:0 auto;padding:24px 28px 48px;
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start
+}
+main.shell>header,main.shell>.department-nav,main.shell>.hero,main.shell>#live-candle-chart,main.shell>.prediction-deck,main.shell>footer{grid-column:1/-1}
+main.shell>header{
+  min-height:58px;margin:0;padding:0 2px 14px;border-bottom:1px solid #294253;
+  display:flex;align-items:center;justify-content:space-between
+}
+.brand{font-size:13px;letter-spacing:2px;color:#eaf4f8;gap:12px}
+.brand i{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#8ee5e0,#347b9c);box-shadow:0 0 24px #3eabc544}
+.brand small{color:#82a4b6;letter-spacing:1.2px}
+.connection{gap:10px}.connection b{font-size:9px;letter-spacing:1px}.connection .on{color:var(--green)!important}
+.connection button,.record{background:#132633;border:1px solid #345164;color:#d9edf5;border-radius:8px}
+.department-nav{position:sticky;z-index:20;top:0;grid-column:1/-1;margin:0;padding:9px 10px;background:#09151feF;border:1px solid #1d3444;border-radius:11px;backdrop-filter:blur(16px)}
+.department-nav a{padding:8px 12px;border:1px solid transparent;border-radius:7px;color:#a9bfcc;background:transparent;font-size:9px;letter-spacing:.8px}
+.department-nav a:hover{background:#193042;border-color:#36566b;color:#f2fbff}
+main.shell>.hero{display:block!important;margin:0}
+main.shell>.hero>.price{
+  display:grid;grid-template-columns:minmax(230px,1.1fr) minmax(390px,1.8fr) auto;
+  grid-template-rows:auto auto auto;gap:8px 22px;align-items:center;
+  padding:18px 22px;border:1px solid #2b4658;border-radius:14px;
+  background:linear-gradient(110deg,#132b3a,#10212e 58%,#101d29);box-shadow:0 14px 34px #0004
+}
+.price>label{grid-column:1;grid-row:1;color:#8eafc0;font-size:9px;letter-spacing:1.3px}
+.price h1{grid-column:1;grid-row:2;margin:0;font-size:clamp(34px,4.4vw,52px);letter-spacing:-2px;color:#f2f8fa;font-variant-numeric:tabular-nums}
+.price .stats{grid-column:2;grid-row:1/4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.price .stats>div{padding:12px;border:1px solid #294354;border-radius:9px;background:#0d1b26}
+.price .stats small{color:#87a2b2;font-size:8px;letter-spacing:.8px}.price .stats b{font-size:13px;color:#e9f2f6}
+.price nav{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:4px;border:0;background:transparent;padding:0}
+.price nav button{padding:7px 10px;border:1px solid #2b4658;border-radius:6px;color:#a9bfcc;background:#10212c}
+.price nav button.selected{background:#2d718d;border-color:#55a6c5;color:white}
+.price .feed{grid-column:1/-1;margin:3px 0 0;color:#83a8ba;font-size:9px}
+main.shell>#live-candle-chart{
+  grid-column:1/-1!important;order:3!important;padding:18px 20px;border:1px solid #315166;border-radius:15px;
+  background:linear-gradient(160deg,#10212d,#0b1721 70%);box-shadow:0 16px 38px #0004
+}
+.candle-workspace .heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.heading label{color:#9fc2d1;letter-spacing:1.1px;font-size:9px}
+.heading small{color:#7895a6;font-size:8px;letter-spacing:.7px}
+.chart{border:1px solid #294454;border-radius:11px;background:#08131c;padding:12px}
+.charthead{color:#8da8b8}.charthead label{color:#a9c6d3}
+.indicator-legend{display:flex;flex-wrap:wrap;gap:12px;color:#a4bac7;font-size:9px}
+.chartstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chartstats span{background:#10212c;border:1px solid #263f50;border-radius:8px;padding:10px;color:#8fa9b8;font-size:8px}
+.chartstats b{display:block;color:#e4f0f5;margin-top:4px;font-size:11px}
+.prediction-deck{
+  grid-column:1/-1!important;order:4!important;padding:22px;border:1px solid #35566b;border-radius:18px;
+  background:linear-gradient(145deg,#112532,#0d1a24 60%,#0b1720);box-shadow:0 22px 48px #0005
+}
+.prediction-deck-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:2px 2px 18px;border-bottom:1px solid #2a4657;margin-bottom:16px}
+.deck-eyebrow,.module-heading>span,.forecast-deck-heading>span{font-size:9px;letter-spacing:1.5px;color:#6fb9cf;font-weight:800}
+.prediction-deck-heading h2{margin:6px 0 4px;font-size:clamp(21px,2.8vw,30px);letter-spacing:-.6px;color:#eff8fb}
+.prediction-deck-heading p{margin:0;color:#9bb0bd;font-size:11px;max-width:680px;line-height:1.5}
+.deck-round{min-width:150px;padding:12px 15px;border:1px solid #345467;border-radius:10px;background:#0a1822;text-align:right}
+.deck-round small,.deck-round span{display:block;color:#81a1b2;font-size:8px;letter-spacing:1px}
+.deck-round b{display:block;font-size:27px;font-variant-numeric:tabular-nums;color:#f1f7fa}
+.prediction-columns{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:14px;align-items:start}
+.prediction-module{min-width:0;padding:15px;border:1px solid #294657;border-radius:13px;background:#0c1a24;display:flex;flex-direction:column;gap:10px}
+.module-heading{display:flex;align-items:center;justify-content:space-between;padding:2px 1px 10px;border-bottom:1px solid #243e4e}
+.module-heading span{color:#73b9cf;font-size:9px;font-weight:800;letter-spacing:1px}
+.module-heading b{font-size:8px;letter-spacing:1px;color:#7896a7}
+.prediction-module .livelean{margin:0!important;padding:17px;border:1px solid #2d5264;border-radius:10px;background:#132735;box-shadow:none}
+.prediction-module .livelean.leandown{background:linear-gradient(110deg,#2a1b27,#13222d);border-color:#75434f}
+.prediction-module .livelean.leanup{background:linear-gradient(110deg,#12332e,#12242d);border-color:#347363}
+.prediction-module .leanmain{align-items:flex-start;gap:12px}
+.prediction-module .leanicon{width:36px;height:36px;border-radius:9px;background:#203b4b;color:#b6e3ef}
+.prediction-module .leanmain label{color:#9bb9c7;font-size:8px;letter-spacing:1px}
+.prediction-module .leanmain h2{font-size:28px;letter-spacing:-.8px;margin:4px 0}
+.prediction-module .leanmain p{color:#a9bdc8;font-size:10px;line-height:1.5}
+.prediction-module .leanmeter{margin-top:12px}
+.prediction-module .leanvalue{color:#eaf4f7;font-size:19px}
+.prediction-module .leanvalue small{font-size:8px;color:#91a9b6}
+.prediction-module .confidence{height:5px;background:#263d4b;border-radius:10px}
+.prediction-module .confidence i{background:linear-gradient(90deg,#3c91ad,#6bd5d1)}
+.prediction-module .flip-panel{padding:15px!important;border:1px solid #2c4554!important;border-radius:10px!important;background:#13212b!important;box-shadow:none!important}
+.prediction-module .flip-panel:before{display:none}
+.prediction-module .flip-panel .heading{margin-bottom:10px}
+.prediction-module .flip-panel .heading label{font-size:8px}
+.prediction-module .flip-grid{gap:12px}
+.prediction-module .flip-grid>div:first-child strong{font-size:28px}
+.prediction-module .flip-copy b{font-size:11px;color:#e1edf2}
+.prediction-module .flip-copy p,.prediction-module .muted{font-size:9px;color:#8fa7b5;line-height:1.5}
+.prediction-module .flipbar{height:5px;background:#263d4b}
+.prediction-module .flipbar i{background:linear-gradient(90deg,#4aa6bf,#e7b35c)}
+.prediction-module .sourcechips{display:flex;flex-wrap:wrap;gap:5px}
+.prediction-module .sourcechips span{background:#1b3341;border:1px solid #2d4a5c;color:#9cb5c3;border-radius:20px;padding:4px 7px;font-size:7px}
+.prediction-module .kalshi-outcome{padding:15px!important;border:1px solid #35566a!important;border-radius:11px!important;background:#112633!important;box-shadow:none!important}
+.prediction-module .kalshi-outcome:before{display:none}
+.prediction-module .kalshi-outcome>.heading{margin-bottom:10px}
+.prediction-module .ko-grid{gap:12px}
+.prediction-module .ko-main strong{font-size:32px;letter-spacing:-1px}
+.prediction-module .ko-main small,.prediction-module .muted{font-size:9px;color:#9bb0bd;line-height:1.5}
+.prediction-module .early-signal-card{padding:12px;border:1px solid #355165;border-radius:9px;background:#0b1a24}
+.prediction-module .early-signal-card>strong{font-size:22px}
+.prediction-module .ko-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.prediction-module .ko-metrics>div{padding:8px;border:1px solid #294454;border-radius:7px;background:#0c1b25}
+.prediction-module .ko-metrics small{font-size:7px;color:#829ead}
+.prediction-module .ko-metrics b{font-size:10px;color:#e2edf2}
+.prediction-module .settlement-zone-meta{gap:6px}
+.prediction-module .settlement-zone-meta span{padding:7px;border:1px solid #294454;border-radius:7px;background:#0d1d28;font-size:7px;color:#8ea9b8}
+.prediction-module .settlement-zone-meta b{display:block;color:#dceaf0;margin-top:3px;font-size:9px}
+.prediction-module .settlement-intelligence{padding:10px;border:1px solid #294454;border-radius:9px;background:#0b1923}
+.prediction-module .settlement-evidence-grid{gap:6px}
+.prediction-module .settlement-evidence{padding:8px;border:1px solid #263e4e;border-radius:7px;background:#10212c}
+.prediction-module .strikelean{border-style:dashed!important}
+.prediction-module .settlement-reversal-panel{border-color:#775d3a!important}
+.forecast-deck{margin-top:17px;padding-top:15px;border-top:1px solid #2a4657}
+.forecast-deck-heading{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.forecast-deck-heading h3{font-size:17px;margin:4px 0;color:#e7f1f5}
+.forecast-deck-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.forecast-deck-grid>.market-path,.forecast-deck-grid>.scenario-panel{margin:0!important;min-width:0;padding:14px;border:1px solid #294657;border-radius:11px;background:#0c1a24;box-shadow:none}
+.forecast-deck-grid .heading{margin-bottom:10px}
+.forecast-deck-grid .ko-grid{gap:8px}
+.forecast-deck-grid .evidence-grid{gap:6px}
+.forecast-deck-grid .evidence-item{padding:8px;border:1px solid #263f4f;border-radius:7px;background:#10212c}
+.forecast-deck-grid .scenario-card{padding:10px;border:1px solid #294657;border-radius:8px;background:#10212c}
+.forecast-deck-grid .scenario-leading{border-color:#4c8a83;background:#102a2b}
+main.shell>#momentum-intelligence,main.shell>#price-action-intelligence{grid-column:span 6;order:10}
+main.shell>#tug-of-war,main.shell>#chart-diagnostics,main.shell>.reasoning-panel,main.shell>.signal,main.shell>.mtf,main.shell>#contracts,main.shell>.lower,main.shell>#performance{grid-column:1/-1;order:20}
+main.shell>.panel{border:1px solid #263f50;border-radius:13px;background:#0f1c27;box-shadow:0 12px 30px #0003}
+main.shell>.panel:before{display:none}
+main.shell .heading label{color:#9ec6d4}
+main.shell .heading small{color:#7896a7}
+main.shell .evidence-item,main.shell .diagnostic-card,main.shell .momentum-intel-card,main.shell .tug-card{background:#132430;border-color:#294656}
+main.shell .group-title,main.shell .settlement-intel-head{color:#a7c3d0}
+main.shell .muted,main.shell .opportunity-disclaimer{color:#8fa6b4}
+main.shell>footer{margin-top:12px;border-top:1px solid #263e4e;color:#89a5b4}
+@media(max-width:1050px){
+ main.shell{padding:16px;gap:12px}
+ .prediction-columns{grid-template-columns:1fr}
+ .prediction-module .ko-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ main.shell>#momentum-intelligence,main.shell>#price-action-intelligence{grid-column:1/-1}
+}
+@media(max-width:700px){
+ main.shell{padding:10px;gap:10px}
+ main.shell>header{align-items:flex-start;gap:8px}
+ .connection{flex-wrap:wrap;justify-content:flex-end}
+ .department-nav{overflow-x:auto;white-space:nowrap}
+ main.shell>.hero>.price{grid-template-columns:1fr auto;padding:14px;gap:8px}
+ .price>label,.price h1{grid-column:1;grid-row:auto}
+ .price .stats{grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .price nav{grid-column:2;grid-row:1/3;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
+ .price nav button{padding:6px}
+ .price .feed{grid-column:1/-1}
+ .prediction-deck{padding:13px}
+ .prediction-deck-heading{align-items:flex-start;flex-direction:column}
+ .deck-round{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left}
+ .deck-round b{grid-column:2;grid-row:1/3}
+ .forecast-deck-grid{grid-template-columns:1fr}
+ .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .prediction-module .ko-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
+/* V9 — keep the spot tug-of-war directly below the live candle workspace. */
+main.shell>#tug-of-war{grid-column:1/-1!important;order:3.5!important}
+main.shell>.prediction-deck{order:4!important}
+
+
+/* V10 — clean AI trading terminal. Structural flow first; visual system second. */
+:root{
+  color-scheme:dark;
+  --bg:#080d14;--panel:#101925;--panel2:#131f2d;--panel3:#182636;
+  --line:#263647;--line2:#33495d;--ink:#edf3f8;--muted:#8fa1b3;
+  --quiet:#64788c;--cyan:#63c7e8;--mint:#58d6b0;--rose:#f17e8b;
+  --amber:#dcb66b;--violet:#a99af5;
+}
+html{background:var(--bg);scroll-behavior:smooth}
+body{
+  margin:0!important;background:
+  radial-gradient(ellipse at 50% -20%,rgba(48,104,137,.18),transparent 48%),
+  linear-gradient(180deg,#0a111a 0%,#080d14 60%,#090f17 100%)!important;
+  color:var(--ink)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  letter-spacing:0!important
+}
+main.shell{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:min(1480px,calc(100% - 48px))!important;max-width:1480px!important;
+  margin:0 auto!important;padding:26px 0 64px!important;gap:18px!important;
+}
+main.shell>*{width:100%;min-width:0;box-sizing:border-box}
+main.shell>header{order:1!important;display:flex!important;align-items:center!important;justify-content:space-between!important;
+  min-height:54px;padding:0 2px 16px!important;margin:0!important;border-bottom:1px solid #243444!important}
+.brand{display:flex!important;align-items:center!important;gap:12px!important;color:#f1f6fa!important;font-size:12px!important;font-weight:800!important;letter-spacing:1.8px!important}
+.brand i{width:30px!important;height:30px!important;border-radius:9px!important;background:linear-gradient(145deg,#8ce4ee,#3987b4)!important;box-shadow:0 0 26px #48b7dc2b!important}
+.brand small{display:block!important;margin-top:4px!important;color:#8398aa!important;font-size:8px!important;letter-spacing:1.35px!important}
+.connection{display:flex!important;align-items:center!important;gap:12px!important;color:var(--muted)!important}
+.connection b{font-size:9px!important;letter-spacing:1px!important}
+.connection small{font-size:9px!important;color:var(--muted)!important}
+.connection .on{color:var(--mint)!important}
+.connection button{width:32px!important;height:32px!important;display:grid!important;place-items:center!important;background:#142332!important;border:1px solid var(--line2)!important;border-radius:8px!important;color:#b6c8d6!important}
+main.shell>.department-nav{order:2!important;position:sticky!important;top:0!important;z-index:30!important;
+  display:flex!important;gap:5px!important;align-items:center!important;overflow-x:auto!important;
+  padding:7px!important;margin:0!important;background:rgba(10,17,26,.94)!important;
+  border:1px solid #243748!important;border-radius:10px!important;backdrop-filter:blur(18px)!important}
+.department-nav a{flex:0 0 auto!important;padding:9px 13px!important;border:1px solid transparent!important;border-radius:7px!important;
+  color:#91a4b5!important;font-size:8px!important;font-weight:750!important;letter-spacing:1px!important;text-decoration:none!important}
+.department-nav a:hover{background:#172a3b!important;border-color:#30495d!important;color:#eaf5fa!important}
+main.shell>.hero{order:3!important;display:block!important;margin:0!important;padding:0!important}
+main.shell>.hero>.price{
+  display:grid!important;grid-template-columns:minmax(220px,1.15fr) minmax(390px,2.1fr) auto!important;
+  grid-template-rows:auto auto auto!important;align-items:center!important;gap:8px 24px!important;
+  padding:20px 24px!important;margin:0!important;min-height:130px!important;
+  background:linear-gradient(110deg,#111f2c,#101a26 68%,#111e2b)!important;
+  border:1px solid #2b4053!important;border-radius:13px!important;
+  box-shadow:0 12px 36px #0003!important
+}
+.price>label{grid-column:1!important;grid-row:1!important;color:#8fa8ba!important;font-size:8px!important;font-weight:750!important;letter-spacing:1.4px!important}
+.price h1{grid-column:1!important;grid-row:2!important;margin:0!important;color:#f3f7fb!important;
+  font-size:clamp(32px,4vw,46px)!important;font-weight:720!important;letter-spacing:-1.9px!important;line-height:1.05!important}
+.price .stats{grid-column:2!important;grid-row:1/4!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+.price .stats>div{min-width:0!important;padding:12px 13px!important;background:#0c151f!important;
+  border:1px solid #25394b!important;border-radius:9px!important}
+.price .stats small{display:block!important;color:#8197aa!important;font-size:7px!important;font-weight:750!important;letter-spacing:1px!important}
+.price .stats b{display:block!important;margin-top:7px!important;color:#e6eff5!important;font-size:12px!important;font-weight:700!important}
+.price .stats input{width:100%!important;box-sizing:border-box!important;margin-top:7px!important;padding:6px 8px!important;
+  background:#101e2a!important;border:1px solid #30475a!important;border-radius:6px!important;color:#e9f2f7!important}
+.price nav{grid-column:3!important;grid-row:1/3!important;display:flex!important;flex-direction:column!important;gap:5px!important;padding:0!important;background:none!important;border:0!important}
+.price nav button{padding:7px 10px!important;background:#111e2a!important;border:1px solid #2b4052!important;border-radius:6px!important;
+  color:#a4b5c3!important;font-size:9px!important;font-weight:700!important}
+.price nav button.selected{background:#17384a!important;border-color:#3985a4!important;color:#dff7ff!important}
+.price .feed{grid-column:1/-1!important;display:flex!important;align-items:center!important;gap:6px!important;
+  margin:4px 0 0!important;color:#8299aa!important;font-size:8px!important}
+main.shell>#live-candle-chart{order:4!important;display:block!important;margin:0!important;padding:19px 21px!important;
+  background:linear-gradient(145deg,#111d29,#0e1823)!important;border:1px solid #2a4053!important;
+  border-radius:13px!important;box-shadow:0 12px 34px #0003!important}
+#live-candle-chart .heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;margin:0 0 14px!important}
+#live-candle-chart .heading label{color:#c3d3df!important;font-size:9px!important;font-weight:800!important;letter-spacing:1.15px!important}
+#live-candle-chart .heading small{display:block!important;margin-top:5px!important;color:#7f94a7!important;font-size:8px!important;letter-spacing:.7px!important}
+#live-candle-chart .forecast-state{text-align:right!important}
+#live-candle-chart .forecast-state b{font-size:9px!important;letter-spacing:.8px!important}
+#live-candle-chart .chart{padding:12px!important;background:#09121b!important;border:1px solid #263a4c!important;border-radius:9px!important}
+#live-candle-chart .charthead{display:flex!important;justify-content:space-between!important;gap:10px!important;margin-bottom:8px!important;color:#8499ab!important;font-size:8px!important}
+#live-candle-chart .charthead label{color:#b5c6d2!important;font-size:8px!important;letter-spacing:.8px!important}
+#live-candle-chart svg{display:block!important;width:100%!important}
+#live-candle-chart .indicator-legend{display:flex!important;flex-wrap:wrap!important;gap:13px!important;margin-top:11px!important;color:#9aabba!important;font-size:8px!important}
+#live-candle-chart .chartstats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin-top:11px!important}
+#live-candle-chart .chartstats span{padding:9px 11px!important;background:#121f2c!important;border:1px solid #263b4d!important;border-radius:7px!important;color:#8297a9!important;font-size:7px!important}
+#live-candle-chart .chartstats b{display:block!important;margin-top:5px!important;color:#e1ebf1!important;font-size:10px!important}
+main.shell>#tug-of-war{order:5!important;display:block!important;margin:0!important;padding:18px 20px!important;
+  background:linear-gradient(145deg,#111e2a,#0e1822)!important;border:1px solid #2a4052!important;
+  border-radius:13px!important;box-shadow:0 12px 34px #0003!important}
+#tug-of-war .heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:0 0 13px!important}
+#tug-of-war .heading label{color:#c1d2de!important;font-size:9px!important;font-weight:800!important;letter-spacing:1.1px!important}
+#tug-of-war .heading small{display:block!important;margin-top:5px!important;color:#8195a7!important;font-size:8px!important}
+#tug-of-war .tug-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+#tug-of-war .tug-card{min-width:0!important;padding:13px!important;background:#0b151f!important;border:1px solid #283d4e!important;border-radius:9px!important}
+#tug-of-war .tug-card-head{display:flex!important;justify-content:space-between!important;gap:8px!important;align-items:center!important}
+#tug-of-war .tug-card-head b{color:#dce7ee!important;font-size:8px!important;letter-spacing:.65px!important}
+#tug-of-war .tug-card-head strong{font-size:10px!important}
+#tug-of-war .tug-range{display:block!important;margin:6px 0 10px!important;color:#8095a7!important;font-size:8px!important}
+#tug-of-war .tug-bar{height:6px!important;overflow:hidden!important;background:#6b3c48!important;border-radius:20px!important}
+#tug-of-war .tug-bar i{display:block!important;height:100%!important;background:linear-gradient(90deg,#39bd9c,#70dfbd)!important;border-radius:20px!important}
+#tug-of-war .tug-sides{display:flex!important;justify-content:space-between!important;margin-top:7px!important;font-size:8px!important;font-weight:750!important}
+#tug-of-war .tug-amounts{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin-top:12px!important}
+#tug-of-war .tug-amounts>div{padding:8px!important;background:#111f2b!important;border-radius:6px!important}
+#tug-of-war .tug-amounts small{display:block!important;color:#8195a6!important;font-size:7px!important;letter-spacing:.6px!important}
+#tug-of-war .tug-amounts b{display:block!important;margin-top:4px!important;color:#e4edf2!important;font-size:11px!important}
+#tug-of-war .tug-foot,#tug-of-war .tug-disclaimer{display:block!important;margin-top:9px!important;color:#8296a7!important;font-size:8px!important;line-height:1.5!important}
+#tug-of-war .tug-status{margin-top:11px!important;padding:11px 13px!important;background:#101f2b!important;border:1px solid #2a4052!important;border-radius:8px!important}
+#tug-of-war .tug-status>span{font-size:8px!important;font-weight:800!important;letter-spacing:1px!important}
+#tug-of-war .tug-status>b{display:block!important;margin-top:5px!important;color:#dce7ee!important;font-size:10px!important}
+#tug-of-war .tug-feeds{display:flex!important;flex-wrap:wrap!important;gap:7px!important;margin-top:10px!important}
+#tug-of-war .tug-feeds span{padding:5px 8px!important;background:#0b151f!important;border:1px solid #25394a!important;border-radius:20px!important;font-size:7px!important}
+main.shell>.prediction-deck{order:6!important;margin:0!important;padding:20px!important;background:linear-gradient(145deg,#111f2c,#0d1721)!important;
+  border:1px solid #30495c!important;border-radius:14px!important;box-shadow:0 14px 38px #0004!important}
+.prediction-deck-heading{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:18px!important;
+  margin:0 0 15px!important;padding:0 0 15px!important;border-bottom:1px solid #283c4d!important}
+.deck-eyebrow,.module-heading>span,.forecast-deck-heading>span{color:#76c7e3!important;font-size:8px!important;font-weight:800!important;letter-spacing:1.3px!important}
+.prediction-deck-heading h2{margin:6px 0 4px!important;color:#eef4f8!important;font-size:24px!important;font-weight:700!important;letter-spacing:-.7px!important}
+.prediction-deck-heading p{margin:0!important;color:#91a4b4!important;font-size:10px!important;line-height:1.55!important}
+.deck-round{padding:10px 13px!important;background:#0b151f!important;border:1px solid #2c4355!important;border-radius:9px!important;text-align:right!important}
+.deck-round small,.deck-round span{color:#8398aa!important;font-size:7px!important;letter-spacing:1px!important}
+.deck-round b{color:#edf4f8!important;font-size:24px!important;font-variant-numeric:tabular-nums!important}
+.prediction-columns{display:grid!important;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)!important;gap:12px!important}
+.prediction-module{display:flex!important;flex-direction:column!important;gap:10px!important;min-width:0!important;padding:13px!important;
+  background:#0c1620!important;border:1px solid #293e50!important;border-radius:10px!important}
+.module-heading{padding:2px 0 9px!important;border-bottom:1px solid #263a4b!important}
+.module-heading span{font-size:8px!important}.module-heading b{color:#8297a9!important;font-size:7px!important;letter-spacing:.8px!important}
+.prediction-module .livelean,.prediction-module .kalshi-outcome,.prediction-module .flip-panel,
+.prediction-module .early-signal-card{border-radius:8px!important;box-shadow:none!important}
+.prediction-module .livelean{background:#132330!important;border:1px solid #2b4659!important}
+.prediction-module .livelean.leanup{background:#102923!important;border-color:#2d6656!important}
+.prediction-module .livelean.leandown{background:#2a1921!important;border-color:#71404b!important}
+.prediction-module .livelean h2{font-size:25px!important;letter-spacing:-.6px!important}
+.prediction-module .kalshi-outcome{background:#122433!important;border:1px solid #345267!important}
+.prediction-module .flip-panel{background:#111e29!important;border:1px solid #2c4051!important}
+.prediction-module .settlement-reversal-panel{border-color:#6a5636!important}
+.forecast-deck{margin-top:15px!important;padding-top:14px!important;border-top:1px solid #283d4e!important}
+.forecast-deck-heading h3{color:#e8f0f5!important;font-size:15px!important}
+.forecast-deck-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+.forecast-deck-grid>.market-path,.forecast-deck-grid>.scenario-panel{background:#0c1721!important;border:1px solid #293e50!important;border-radius:9px!important}
+main.shell>.panel{background:#101a25!important;border:1px solid #263a4b!important;border-radius:11px!important;box-shadow:none!important}
+main.shell>.panel:before{display:none!important}
+main.shell .heading label{color:#b8cbd7!important;font-size:8px!important;font-weight:800!important;letter-spacing:1px!important}
+main.shell .heading small{color:#8196a8!important;font-size:8px!important}
+main.shell .muted,main.shell .opportunity-disclaimer{color:#899eaf!important}
+main.shell .evidence-item,main.shell .diagnostic-card,main.shell .momentum-intel-card{background:#121f2b!important;border:1px solid #293e50!important;border-radius:8px!important}
+main.shell>#momentum-intelligence,main.shell>#price-action-intelligence{order:7!important;width:calc(50% - 9px)!important}
+main.shell>#chart-diagnostics{order:8!important}
+main.shell>.reasoning-panel,main.shell>.signal,main.shell>.mtf,main.shell>#contracts,main.shell>.lower,main.shell>#performance{order:9!important}
+main.shell>footer{order:10!important;margin-top:8px!important;border-top:1px solid #243748!important;color:#7f94a5!important}
+.green{color:var(--mint)!important}.red{color:var(--rose)!important}.gold{color:var(--amber)!important}
+@media(max-width:900px){
+ main.shell{width:calc(100% - 28px)!important;padding-top:16px!important;gap:13px!important}
+ main.shell>.hero>.price{grid-template-columns:minmax(0,1fr) auto!important;padding:16px!important}
+ .price>label,.price h1{grid-column:1!important;grid-row:auto!important}
+ .price .stats{grid-column:1/-1!important;grid-row:auto!important}
+ .price nav{grid-column:2!important;grid-row:1/3!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-end!important}
+ .price .feed{grid-column:1/-1!important}
+ .prediction-columns{grid-template-columns:1fr!important}
+ main.shell>#momentum-intelligence,main.shell>#price-action-intelligence{width:100%!important}
+}
+@media(max-width:620px){
+ main.shell{width:calc(100% - 20px)!important;padding:12px 0 40px!important;gap:10px!important}
+ main.shell>header{padding-bottom:11px!important}
+ .brand{font-size:10px!important}.brand i{width:27px!important;height:27px!important}
+ .connection{gap:7px!important}.connection small{display:none!important}
+ .department-nav{padding:5px!important}.department-nav a{padding:8px 10px!important;font-size:7px!important}
+ main.shell>.hero>.price{grid-template-columns:1fr auto!important;gap:8px!important;padding:13px!important}
+ .price h1{font-size:31px!important}.price .stats{gap:6px!important}
+ .price .stats>div{padding:9px!important}.price .stats b{font-size:10px!important}
+ .price nav{max-width:130px!important}.price nav button{padding:6px 7px!important}
+ main.shell>#live-candle-chart,main.shell>#tug-of-war{padding:13px!important}
+ #live-candle-chart .chart{padding:7px!important}
+ #live-candle-chart .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #tug-of-war .tug-grid{grid-template-columns:1fr!important}
+ #tug-of-war .tug-card{padding:11px!important}
+ main.shell>.prediction-deck{padding:13px!important}
+ .prediction-deck-heading{align-items:flex-start!important;flex-direction:column!important}
+ .deck-round{width:100%!important;display:grid!important;grid-template-columns:1fr auto!important;text-align:left!important}
+ .deck-round b{grid-column:2!important;grid-row:1/3!important}
+ .forecast-deck-grid{grid-template-columns:1fr!important}
+}
+
+
+/* V11 — structural redesign: AI market operations console */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{
+ --bg:#080b10;--panel:#10161f;--panel2:#151d28;--line:#26313e;
+ --ink:#f2f5f8;--muted:#8794a4;--quiet:#5f6d7d;
+ --cyan:#67d8ed;--mint:#5ce0b5;--rose:#ff7188;--amber:#e8bd70;
+}
+html,body{background:#080b10!important}
+body{font-family:Manrope,Inter,ui-sans-serif,system-ui,sans-serif!important;color:var(--ink)!important}
+main.shell{
+ width:auto!important;max-width:none!important;margin:0 0 0 248px!important;
+ padding:28px clamp(18px,3vw,52px) 72px!important;
+ display:flex!important;flex-direction:column!important;gap:18px!important;
+ background:
+ radial-gradient(ellipse at 78% 0%,#17304422,transparent 34%),
+ linear-gradient(180deg,#0b1017 0%,#080b10 60%)!important;
+}
+main.shell>*{width:100%;min-width:0;box-sizing:border-box}
+main.shell>header{
+ min-height:58px!important;padding:0 0 17px!important;margin:0!important;
+ border-bottom:1px solid #25303c!important;
+}
+.brand{font-family:Manrope,sans-serif!important;font-size:13px!important;letter-spacing:1.7px!important}
+.brand i{width:34px!important;height:34px!important;border-radius:11px!important;background:linear-gradient(145deg,#9cf2f0,#3c9bc4)!important;box-shadow:0 0 32px #4bc9e833!important}
+.brand small{font-family:'DM Mono',monospace!important;font-size:8px!important;letter-spacing:1.5px!important}
+.connection{font-family:'DM Mono',monospace!important}
+main.shell>.department-nav{
+ position:fixed!important;left:18px!important;top:22px!important;bottom:22px!important;
+ width:202px!important;height:auto!important;z-index:50!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ gap:7px!important;padding:76px 12px 14px!important;margin:0!important;
+ overflow:visible!important;border:1px solid #202d3a!important;border-radius:16px!important;
+ background:linear-gradient(180deg,#111a25 0%,#0c121b 100%)!important;
+ box-shadow:0 18px 60px #0008!important;backdrop-filter:blur(20px)!important;
+}
+.department-nav:before{
+ content:"WORKSPACES";position:absolute;top:24px;left:20px;
+ color:#64778a;font:700 9px 'DM Mono',monospace;letter-spacing:1.7px
+}
+.department-nav a{
+ display:flex!important;align-items:center!important;min-height:42px!important;
+ padding:0 13px!important;border:1px solid transparent!important;border-radius:9px!important;
+ background:transparent!important;color:#91a2b3!important;
+ font:700 9px 'DM Mono',monospace!important;letter-spacing:1.05px!important;
+ text-decoration:none!important;transition:all .18s ease!important
+}
+.department-nav a:before{content:"";width:5px;height:5px;border-radius:50%;background:#435467;margin-right:12px;box-shadow:0 0 0 4px #43546720}
+.department-nav a:hover,.department-nav a:focus{background:#172a39!important;border-color:#2b4a5d!important;color:#e9f7fb!important}
+.department-nav a:hover:before{background:var(--cyan);box-shadow:0 0 0 4px #67d8ed20}
+main.shell>.hero{order:3!important;margin:0!important}
+main.shell>.hero>.price{
+ position:relative!important;display:grid!important;
+ grid-template-columns:minmax(250px,1.05fr) minmax(0,2fr)!important;
+ grid-template-rows:auto auto auto!important;gap:8px 26px!important;
+ min-height:196px!important;padding:27px 30px!important;margin:0!important;
+ overflow:hidden!important;border:1px solid #304354!important;border-radius:17px!important;
+ background:linear-gradient(112deg,#142431 0%,#111b27 54%,#101923 100%)!important;
+ box-shadow:0 24px 70px #0005,inset 0 1px #ffffff0a!important
+}
+.price:after{content:"";position:absolute;right:-95px;top:-180px;width:430px;height:430px;border:1px solid #67d8ed20;border-radius:50%;box-shadow:0 0 0 34px #67d8ed08,0 0 0 78px #67d8ed05;pointer-events:none}
+.price>label{grid-column:1!important;grid-row:1!important;color:#8ea9b9!important;font:700 9px 'DM Mono',monospace!important;letter-spacing:1.7px!important}
+.price h1{grid-column:1!important;grid-row:2!important;margin:0!important;color:#f4f8fb!important;font:800 clamp(38px,5vw,62px)/1 Manrope,sans-serif!important;letter-spacing:-3px!important}
+.price .stats{grid-column:2!important;grid-row:1/3!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-content:center!important;gap:10px!important}
+.price .stats>div{padding:15px!important;background:#0a121b99!important;border:1px solid #314657!important;border-radius:11px!important}
+.price .stats small{font:700 8px 'DM Mono',monospace!important;letter-spacing:1px!important;color:#8098a9!important}
+.price .stats b{display:block!important;margin-top:9px!important;font:700 14px 'DM Mono',monospace!important;color:#edf5f8!important}
+.price .stats input{width:100%!important;box-sizing:border-box!important;margin-top:8px!important;background:#111e29!important;border:1px solid #334b5c!important;border-radius:6px!important;color:#fff!important}
+.price nav{grid-column:1!important;grid-row:3!important;display:flex!important;flex-direction:row!important;gap:5px!important;padding:0!important;background:none!important;border:0!important}
+.price nav button{padding:7px 12px!important;border:1px solid #344a5c!important;border-radius:7px!important;background:#0c1721!important;color:#a5b6c3!important;font:700 9px 'DM Mono',monospace!important}
+.price nav button.selected{background:#1b4556!important;border-color:#4b9ab1!important;color:#e4fbff!important;box-shadow:0 0 18px #4cb9d51a!important}
+.price .feed{grid-column:2!important;grid-row:3!important;align-self:center!important;margin:0!important;color:#8298a8!important;font:8px 'DM Mono',monospace!important}
+main.shell>.panel{
+ margin:0!important;padding:22px 24px!important;border:1px solid #263441!important;
+ border-radius:14px!important;background:linear-gradient(145deg,#111923,#0d131b)!important;
+ box-shadow:0 12px 34px #0003!important
+}
+main.shell>.panel:before{display:none!important}
+main.shell .heading{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:14px!important;margin:0 0 16px!important}
+main.shell .heading label{font:800 9px 'DM Mono',monospace!important;letter-spacing:1.4px!important;color:#c0d1dc!important}
+main.shell .heading small{font:8px 'DM Mono',monospace!important;letter-spacing:.6px!important;color:#71879a!important}
+main.shell .muted{color:#8293a3!important;font-size:10px!important;line-height:1.65!important}
+main.shell>#live-candle-chart{order:4!important;padding:22px 24px!important;background:#0e151e!important;border-color:#2a3b49!important}
+#live-candle-chart .chart{padding:14px!important;border:1px solid #263846!important;border-radius:11px!important;background:#080f17!important}
+#live-candle-chart .charthead label{font:700 8px 'DM Mono',monospace!important;color:#a9bdca!important;letter-spacing:1px!important}
+#live-candle-chart .charthead span{font:8px 'DM Mono',monospace!important;color:#71869a!important}
+#live-candle-chart .indicator-legend{gap:14px!important;color:#91a4b4!important;font:8px 'DM Mono',monospace!important}
+main.shell>#tug-of-war{order:5!important;padding:21px 24px!important;background:#0d171c!important;border-color:#24443e!important}
+#tug-of-war .tug-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+#tug-of-war .tug-card{padding:16px!important;background:#0a1416!important;border:1px solid #23423b!important;border-radius:11px!important}
+#tug-of-war .tug-card-head>b{font:700 8px 'DM Mono',monospace!important;letter-spacing:1px!important;color:#a9c5bb!important}
+#tug-of-war .tug-card-head>strong{font:700 14px 'DM Mono',monospace!important}
+#tug-of-war .tug-bar{height:7px!important;background:#572c39!important}
+#tug-of-war .tug-bar i{background:linear-gradient(90deg,#249a79,#6ce2b5)!important}
+#tug-of-war .tug-amounts>div{background:#12201e!important}
+#tug-of-war .tug-status{background:#101e1b!important;border-color:#29463d!important}
+main.shell>.prediction-deck{order:6!important;padding:25px!important;border:1px solid #345063!important;border-radius:16px!important;background:linear-gradient(140deg,#142432,#101923 58%,#111923)!important;box-shadow:0 20px 55px #0004!important}
+.prediction-deck-heading{padding-bottom:18px!important;border-bottom:1px solid #2a3e4d!important}
+.prediction-deck-heading h2{font:800 27px Manrope,sans-serif!important;letter-spacing:-1px!important}
+.deck-eyebrow,.module-heading>span,.forecast-deck-heading>span{font:800 8px 'DM Mono',monospace!important;letter-spacing:1.5px!important;color:#70cce0!important}
+.prediction-columns{grid-template-columns:1fr 1fr!important;gap:15px!important}
+.prediction-module{padding:17px!important;border:1px solid #2b4353!important;border-radius:12px!important;background:#0b141e!important}
+.module-heading{padding-bottom:12px!important;border-color:#293d4c!important}
+.module-heading b{font:700 8px 'DM Mono',monospace!important;color:#8299aa!important}
+.prediction-module .livelean,.prediction-module .kalshi-outcome,.prediction-module .flip-panel{border-radius:10px!important}
+.forecast-deck{padding-top:19px!important;border-color:#2a4050!important}
+.forecast-deck-heading h3{font:800 17px Manrope,sans-serif!important}
+.forecast-deck-grid>.market-path,.forecast-deck-grid>.scenario-panel{border:1px solid #2b4353!important;border-radius:11px!important;background:#0b151f!important}
+main.shell>#momentum-intelligence{order:7!important;width:calc(50% - 9px)!important}
+main.shell>#price-action-intelligence{order:8!important;width:calc(50% - 9px)!important}
+main.shell>#chart-diagnostics{order:9!important}
+main.shell>.reasoning-panel,main.shell>.signal,main.shell>.mtf,main.shell>#contracts,main.shell>.lower,main.shell>#performance{order:10!important}
+main.shell>footer{order:11!important;border-top:1px solid #24313e!important;color:#75889a!important}
+main.shell .evidence-item,main.shell .diagnostic-card,main.shell .momentum-intel-card,
+main.shell .contract-quote,main.shell .entry-primary,main.shell .entry-targets{
+ background:#0b141d!important;border:1px solid #273a49!important;border-radius:10px!important
+}
+main.shell .green{color:var(--mint)!important}main.shell .red{color:var(--rose)!important}main.shell .gold{color:var(--amber)!important}
+@media(max-width:1050px){
+ main.shell{margin-left:0!important;padding:18px 18px 56px!important}
+ main.shell>.department-nav{position:sticky!important;left:auto!important;top:0!important;bottom:auto!important;
+  width:100%!important;height:auto!important;flex-direction:row!important;overflow-x:auto!important;
+  padding:7px!important;margin:0!important;border-radius:10px!important}
+ .department-nav:before{display:none!important}
+ .department-nav a{flex:0 0 auto!important;min-height:36px!important}
+ .department-nav a:before{display:none!important}
+}
+@media(max-width:760px){
+ main.shell{padding:12px 11px 42px!important;gap:11px!important}
+ main.shell>header{padding-bottom:12px!important}
+ main.shell>.hero>.price{grid-template-columns:1fr!important;grid-template-rows:auto!important;padding:17px!important;gap:10px!important}
+ .price>label,.price h1,.price .stats,.price nav,.price .feed{grid-column:1!important;grid-row:auto!important}
+ .price h1{font-size:39px!important}
+ .price .stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ .price .stats>div{padding:10px 8px!important}
+ .price .stats small{font-size:7px!important;line-height:1.4!important}
+ .price .stats b{font-size:10px!important;overflow-wrap:anywhere!important}
+ .price nav{flex-wrap:wrap!important}
+ .price .feed{font-size:7px!important;line-height:1.5!important}
+ main.shell>.panel,main.shell>#live-candle-chart,main.shell>#tug-of-war{padding:14px!important}
+ #tug-of-war .tug-grid{grid-template-columns:1fr!important}
+ main.shell>.prediction-deck{padding:15px!important}
+ .prediction-columns{grid-template-columns:1fr!important}
+ main.shell>#momentum-intelligence,main.shell>#price-action-intelligence{width:100%!important}
+ .prediction-deck-heading h2{font-size:22px!important}
+}

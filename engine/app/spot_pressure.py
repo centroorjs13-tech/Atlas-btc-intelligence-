@@ -4,24 +4,50 @@ import json
 import time
 from collections import deque
 from datetime import datetime
+from math import isfinite
+from threading import RLock
 
 import websockets
 
 TRADES = deque(maxlen=50000)
-VENUES = ("coinbase", "binance", "kraken", "okx", "bybit")
-STATUS = {name: {"status": "CONNECTING", "last_trade": None, "trades": 0, "error": None} for name in VENUES}
+TRADES_LOCK = RLock()
+
+
+def _trade_snapshot():
+    """Copy the live feed deque under lock before background calculations iterate it."""
+    with TRADES_LOCK:
+        return tuple(TRADES)
+VENUES = ("coinbase", "binance", "kraken", "okx", "bybit", "bitstamp", "gemini", "gateio", "bitfinex")
+STATUS = {name: {"status": "CONNECTING", "last_trade": None, "first_seen_at": None, "trades": 0, "error": None} for name in VENUES}
 
 
 def _timestamp(value):
+    # Missing exchange timestamps may use local receive time. A malformed or
+    # non-finite timestamp must be rejected, never promoted into a fresh print.
     if value is None:
         return time.time()
     try:
+        if isinstance(value, bool):
+            return None
         if isinstance(value, (int, float)):
-            value = float(value)
-            return value / 1000 if value > 10_000_000_000 else value
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
-    except (TypeError, ValueError, OverflowError):
-        return time.time()
+            stamp = float(value)
+            if not isfinite(stamp) or stamp <= 0:
+                return None
+        else:
+            raw = str(value).strip()
+            # OKX and Gate.io send Unix milliseconds as numeric strings.
+            # Parse those numerically instead of treating them as ISO dates.
+            try:
+                stamp = float(raw)
+            except ValueError:
+                stamp = datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+            if not isfinite(stamp) or stamp <= 0:
+                return None
+        stamp = stamp / 1_000_000 if stamp > 100_000_000_000_000 else (
+            stamp / 1000 if stamp > 10_000_000_000 else stamp)
+        return stamp if stamp > 0 and stamp < float("inf") else None
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
 
 
 def record_trade(venue, side, price, size, timestamp=None):
@@ -32,54 +58,85 @@ def record_trade(venue, side, price, size, timestamp=None):
         price, size = float(price), float(size)
     except (TypeError, ValueError):
         return
-    if venue not in STATUS or side not in ("buy", "sell") or price <= 0 or size <= 0:
+    if (venue not in STATUS or side not in ("buy", "sell")
+            or not isfinite(price) or not isfinite(size) or price <= 0 or size <= 0):
         return
     stamp = _timestamp(timestamp)
-    TRADES.append({"venue": venue, "side": side, "price": price, "size": size,
-                   "usd": price * size, "time": stamp})
+    if stamp is None:
+        return
+    with TRADES_LOCK:
+        TRADES.append({"venue": venue, "side": side, "price": price, "size": size,
+                       "usd": price * size, "time": stamp})
     STATUS[venue].update({"status": "LIVE", "last_trade": time.time(),
+                          "first_seen_at": STATUS[venue].get("first_seen_at") or stamp,
                           "trades": STATUS[venue]["trades"] + 1, "error": None})
 
 
 def _connected(venue):
-    STATUS[venue].update({"status": "CONNECTED", "error": None})
+    STATUS[venue].update({"status": "CONNECTED", "first_seen_at": STATUS[venue].get("first_seen_at") or time.time(), "error": None})
 
 
 def _failed(venue, exc):
     STATUS[venue].update({"status": "RETRYING", "error": str(exc)[:180]})
 
 
-def _venue_window(rows, venue):
-    selected = [x for x in rows if x["venue"] == venue]
+def _venue_window(selected, venue):
     buy = sum(x["usd"] for x in selected if x["side"] == "buy")
     sell = sum(x["usd"] for x in selected if x["side"] == "sell")
     total = buy + sell
-    ordered = sorted(selected, key=lambda x: x["time"])
-    first_price = ordered[0]["price"] if ordered else None
-    last_price = ordered[-1]["price"] if ordered else None
+    first_trade = min(selected, key=lambda x: x["time"]) if selected else None
+    last_trade = max(selected, key=lambda x: x["time"]) if selected else None
+    first_price = first_trade["price"] if first_trade else None
+    last_price = last_trade["price"] if last_trade else None
     price_change_bps = ((last_price / first_price) - 1) * 10000 if first_price and last_price else None
-    return {"trades": len(selected), "buy_usd": round(buy, 2), "sell_usd": round(sell, 2),
-            "total_usd": round(total, 2), "delta": (buy - sell) / total if total else None,
+    buy_count = sum(1 for x in selected if x["side"] == "buy")
+    sell_count = sum(1 for x in selected if x["side"] == "sell")
+    return {"trades": len(selected), "buy_count": buy_count, "sell_count": sell_count,
+            "buy_usd": round(buy, 2), "sell_usd": round(sell, 2),
+            "total_usd": round(total, 2),
+            "buy_percent": round(buy / total * 100, 1) if total else None,
+            "sell_percent": round(sell / total * 100, 1) if total else None,
+            "delta": (buy - sell) / total if total else None,
             "price_change_bps": round(price_change_bps, 2) if price_change_bps is not None else None}
 
 
-def _window(now, seconds, min_time=None):
-    rows = [x for x in TRADES if 0 <= now - x["time"] <= seconds
+def _window(now, seconds, min_time=None, trades=None):
+    source = trades if trades is not None else _trade_snapshot()
+    rows = [x for x in source if 0 <= now - x["time"] <= seconds
             and (min_time is None or x["time"] >= min_time)]
-    venues = {venue: _venue_window(rows, venue) for venue in VENUES}
-    active = [(venue, data) for venue, data in venues.items() if data["trades"] >= 2 and data["delta"] is not None]
+    grouped = {venue: [] for venue in VENUES}
+    for trade in rows:
+        grouped[trade["venue"]].append(trade)
+    venues = {venue: _venue_window(grouped[venue], venue) for venue in VENUES}
+    # Every valid execution contributes to notional and print counts. A two-print
+    # minimum is reserved for venue-direction consensus, never for volume totals.
+    active = [(venue, data) for venue, data in venues.items() if data["trades"] >= 1]
     buy_usd = sum(data["buy_usd"] for _, data in active)
     sell_usd = sum(data["sell_usd"] for _, data in active)
+    buy_count = sum(data["buy_count"] for _, data in active)
+    sell_count = sum(data["sell_count"] for _, data in active)
     raw_total = buy_usd + sell_usd
     # Primary delta and displayed percentages share the exact same USD-notional denominator.
     delta = (buy_usd - sell_usd) / raw_total if raw_total else None
     raw_buy_percent = buy_usd / raw_total * 100 if raw_total else None
-    return {"available": delta is not None, "seconds": seconds, "delta": round(delta, 4) if delta is not None else None,
+    # Coverage reflects collector history, not merely the presence of two prints.
+    active_first_seen = [STATUS[venue].get("first_seen_at") for venue, _ in active
+                         if STATUS[venue].get("first_seen_at") is not None]
+    coverage_seconds = min(seconds, max(0.0, now - max(active_first_seen))) if active_first_seen else 0.0
+    coverage_ratio = min(1.0, coverage_seconds / max(1.0, float(seconds)))
+    coverage_factor = .35 + .65 * coverage_ratio
+    adjusted_delta = delta * coverage_factor if delta is not None else None
+    return {"available": delta is not None, "seconds": seconds,
+            "coverage_seconds": round(coverage_seconds, 1), "coverage_ratio": round(coverage_ratio, 3),
+            "coverage_status": "COMPLETE" if coverage_ratio >= .80 else "PARTIAL",
+            "delta": round(adjusted_delta, 4) if adjusted_delta is not None else None,
+            "raw_delta": round(delta, 4) if delta is not None else None,
             "buy_percent": round(raw_buy_percent, 1) if raw_buy_percent is not None else None,
             "sell_percent": round(100 - raw_buy_percent, 1) if raw_buy_percent is not None else None,
             "buy_usd": round(buy_usd, 2), "sell_usd": round(sell_usd, 2),
-            "total_usd": round(buy_usd + sell_usd, 2),
-            "trades": sum(data["trades"] for _, data in active),
+            "buy_count": buy_count, "sell_count": sell_count,
+            "total_usd": round(buy_usd + sell_usd, 2), "net_usd": round(buy_usd - sell_usd, 2),
+            "trades": buy_count + sell_count,
             "venues_live": len(active), "venues": venues,
             "price_change_bps": round(sum(data["price_change_bps"] * data["total_usd"] for _, data in active if data["price_change_bps"] is not None and data["total_usd"] > 0) / sum(data["total_usd"] for _, data in active if data["price_change_bps"] is not None and data["total_usd"] > 0), 2) if any(data["price_change_bps"] is not None and data["total_usd"] > 0 for _, data in active) else None}
 
@@ -90,18 +147,27 @@ def _combine_windows(windows, weights):
     denom = sum(weights[name] for name, _ in usable)
     if not denom:
         return {"available": False, "delta": None, "buy_percent": None, "sell_percent": None,
-                "buy_usd": 0, "sell_usd": 0, "trades": 0, "venues_live": 0,
+                "buy_usd": 0, "sell_usd": 0, "buy_count": 0, "sell_count": 0,
+                "net_usd": 0, "trades": 0, "venues_live": 0,
                 "windows": list(weights), "price_change_bps": None}
     # Time windows overlap; weighted averages avoid counting the same trade as unique volume.
     buy_usd = sum(data["buy_usd"] * weights[name] for name, data in usable) / denom
     sell_usd = sum(data["sell_usd"] * weights[name] for name, data in usable) / denom
     total_usd = buy_usd + sell_usd
-    delta = (buy_usd - sell_usd) / total_usd if total_usd else 0.0
+    raw_delta = (buy_usd - sell_usd) / total_usd if total_usd else 0.0
     buy_percent = buy_usd / total_usd * 100 if total_usd else None
+    coverage_ratio = sum(data.get("coverage_ratio", 0.0) * weights[name] for name, data in usable) / denom
+    # Incomplete windows remain visible, but their directional influence is
+    # pulled toward neutral until the collector has observed the horizon.
+    coverage_factor = .35 + .65 * coverage_ratio
+    delta = raw_delta * coverage_factor
     return {"available": True, "delta": round(delta, 4),
+            "raw_delta": round(raw_delta, 4), "coverage_ratio": round(coverage_ratio, 3),
+            "coverage_status": "COMPLETE" if coverage_ratio >= .80 else "PARTIAL",
             "buy_percent": round(buy_percent, 1) if buy_percent is not None else None,
             "sell_percent": round(100 - buy_percent, 1) if buy_percent is not None else None,
             "buy_usd": round(buy_usd, 2), "sell_usd": round(sell_usd, 2),
+            "net_usd": round(buy_usd - sell_usd, 2),
             "trades": max((data["trades"] for _, data in usable), default=0),
             "venues_live": max((data["venues_live"] for _, data in usable), default=0),
             "windows": list(weights),
@@ -113,7 +179,11 @@ def _combine_windows(windows, weights):
 
 def build_state(now=None, round_start_ts=None):
     now = time.time() if now is None else float(now)
-    windows = {label: _window(now, seconds, round_start_ts if seconds <= 60 else None) for label, seconds in
+    # A single immutable view keeps all windows and large-print diagnostics on
+    # the same feed snapshot while websocket tasks continue appending trades.
+    trades_snapshot = _trade_snapshot()
+    windows = {label: _window(now, seconds, round_start_ts if seconds <= 60 else None,
+                              trades_snapshot) for label, seconds in
                (("15s", 15), ("30s", 30), ("1m", 60), ("3m", 180),
                 ("5m", 300), ("10m", 600), ("15m", 900))}
     groups = {
@@ -127,7 +197,11 @@ def build_state(now=None, round_start_ts=None):
     buy_usd = sum(data["buy_usd"] * group_weights[name] for name, data in usable_groups) / denom if denom else 0.0
     sell_usd = sum(data["sell_usd"] * group_weights[name] for name, data in usable_groups) / denom if denom else 0.0
     total_usd = buy_usd + sell_usd
-    delta = (buy_usd - sell_usd) / total_usd if total_usd else None
+    raw_delta = (buy_usd - sell_usd) / total_usd if total_usd else None
+    group_coverage = (sum(groups[name].get("coverage_ratio", 0.0) * group_weights[name]
+                          for name, _ in usable_groups) / denom) if denom else 0.0
+    coverage_factor = .35 + .65 * group_coverage
+    delta = raw_delta * coverage_factor if raw_delta is not None else None
 
     live = []
     for venue in VENUES:
@@ -165,7 +239,7 @@ def build_state(now=None, round_start_ts=None):
     # Large-print context is a separate descriptive tape, not an extra vote in the
     # directional flow score (the same prints already contribute to notional delta).
     large_threshold_usd = 100000.0
-    recent_five_min = [trade for trade in TRADES if 0 <= now - trade["time"] <= 300]
+    recent_five_min = [trade for trade in trades_snapshot if 0 <= now - trade["time"] <= 300]
     large_prints = [trade for trade in recent_five_min if trade["usd"] >= large_threshold_usd]
     large_buy = [trade for trade in large_prints if trade["side"] == "buy"]
     large_sell = [trade for trade in large_prints if trade["side"] == "sell"]
@@ -182,27 +256,141 @@ def build_state(now=None, round_start_ts=None):
         } if largest_print else None)
     }
     acceleration = "WAITING"
+    acceleration_gap = None
     if immediate is not None and short_term is not None:
-        gap = immediate - short_term
-        acceleration = "BUYING ACCELERATING" if gap >= 0.15 else "SELLING ACCELERATING" if gap <= -0.15 else "PRESSURE STABLE"
+        acceleration_gap = immediate - short_term
+        acceleration = "BUYING ACCELERATING" if acceleration_gap >= 0.15 else "SELLING ACCELERATING" if acceleration_gap <= -0.15 else "PRESSURE STABLE"
+
+    # Exchange agreement is a quality check, not another independent directional vote.
+    one_minute_venues = windows["1m"].get("venues", {})
+    venue_deltas = [item["delta"] for item in one_minute_venues.values()
+                    if item.get("trades", 0) >= 2 and item.get("delta") is not None]
+    bullish_venues = sum(1 for value in venue_deltas if value >= 0.08)
+    bearish_venues = sum(1 for value in venue_deltas if value <= -0.08)
+    neutral_venues = max(0, len(venue_deltas) - bullish_venues - bearish_venues)
+    venue_disagreement = bullish_venues > 0 and bearish_venues > 0
+    venue_consensus = {
+        "available": bool(venue_deltas), "active": len(venue_deltas),
+        "bullish": bullish_venues, "bearish": bearish_venues, "neutral": neutral_venues,
+        "disagreement": venue_disagreement,
+        "label": "EXCHANGES SPLIT" if venue_disagreement else
+                 "BUYERS LEAD ACROSS VENUES" if bullish_venues > bearish_venues else
+                 "SELLERS LEAD ACROSS VENUES" if bearish_venues > bullish_venues else
+                 "NO CLEAR VENUE LEADER" if venue_deltas else "WAITING",
+    }
+
+    # Price response is deliberately a watch label, not proof of absorption.
+    flow_price_read = "WAITING"
+    if immediate is not None and reaction is not None:
+        if immediate >= 0.15:
+            flow_price_read = ("BUYERS ABSORBED / PRICE NOT FOLLOWING" if reaction <= -0.75
+                               else "BUYERS LIFTING PRICE" if reaction >= 0.75
+                               else "BUYERS LEAD · PRICE FLAT")
+        elif immediate <= -0.15:
+            flow_price_read = ("SELLERS ABSORBED / PRICE NOT FOLLOWING" if reaction >= 0.75
+                               else "SELLERS PRESSING PRICE LOWER" if reaction <= -0.75
+                               else "SELLERS LEAD · PRICE FLAT")
+        else:
+            flow_price_read = "MIXED FLOW / PRICE RESPONSE"
+
     return {"available": delta is not None, "side": side,
             "delta": round(delta, 4) if delta is not None else None,
-            "buy_percent": round(buy_usd / total_usd * 100, 1) if total_usd else None,
-            "sell_percent": round(sell_usd / total_usd * 100, 1) if total_usd else None,
-            "buy_usd": round(buy_usd, 2), "sell_usd": round(sell_usd, 2), "total_usd": round(total_usd, 2),
+            "buy_percent": windows["1m"].get("buy_percent"),
+            "sell_percent": windows["1m"].get("sell_percent"),
+            "composite_buy_percent": round(buy_usd / total_usd * 100, 1) if total_usd else None,
+            "composite_sell_percent": round(sell_usd / total_usd * 100, 1) if total_usd else None,
+            "buy_count": windows["1m"].get("buy_count", 0),
+            "sell_count": windows["1m"].get("sell_count", 0),
+            # Percentages / delta are the weighted multi-window pressure blend.
+            # Dollar notional and trade count are actual, unique rolling 1m prints.
+            "buy_usd": round(windows["1m"]["buy_usd"], 2) if windows["1m"].get("available") else 0,
+            "sell_usd": round(windows["1m"]["sell_usd"], 2) if windows["1m"].get("available") else 0,
+            "total_usd": round(windows["1m"]["total_usd"], 2) if windows["1m"].get("available") else 0,
+            "weighted_buy_usd": round(buy_usd, 2), "weighted_sell_usd": round(sell_usd, 2),
+            "weighted_total_usd": round(total_usd, 2),
             "score": round(max(-1, min(1, delta * 2.5)) * (0.55 + 0.45 * min(1.0, live_count / 3.0)), 3) if delta is not None else None,
+            "coverage_ratio": round(group_coverage, 3),
+            "coverage_status": "COMPLETE" if group_coverage >= .80 else "PARTIAL",
             "windows": windows, "groups": groups, "seller_takeover": seller_takeover,
             "buyer_takeover": buyer_takeover, "acceleration": acceleration,
+            "acceleration_gap": round(acceleration_gap, 4) if acceleration_gap is not None else None,
+            "flow_price_read": flow_price_read, "venue_consensus": venue_consensus,
+            "net_usd": round(windows["1m"].get("net_usd", 0), 2),
             "large_trades": large_trade_summary,
             "price_reaction_1m_bps": windows["1m"].get("price_change_bps"),
             "price_reaction_3m_bps": windows["3m"].get("price_change_bps"),
             "price_reaction_immediate_bps": reaction,
             "venues_live": live_count, "venues_total": len(VENUES),
-            "trades": sum(data["trades"] for _, data in usable_groups),
+            "trades": windows["1m"]["trades"] if windows["1m"].get("available") else 0,
             "feeds": {name: item for name, item in live},
-            "source": "BTC spot taker trades only · Coinbase, Binance, Kraken, OKX, Bybit",
-            "method": "Seven spot windows grouped as Immediate (15s/30s/1m), Short-term (3m/5m), and Round (10m/15m). Group weights 45%/35%/20%; unavailable windows are excluded and remaining weights normalized. No Kalshi contracts or perpetuals.",
+            "source": "BTC spot taker trades only · Coinbase, Binance.US, Kraken, OKX, Bybit, Bitstamp, Gemini, Gate.io, Bitfinex",
+            "method": "Top-level buy/sell percentages, dollar notional and print counts all use the same unique rolling 1m spot executions. Group percentages are weighted pressure blends across overlapping windows: Immediate (15s/30s/1m), Short-term (3m/5m), and Longer-term (10m/15m). Per-venue counts show observed taker-side prints. No Kalshi contracts or perpetual futures.",
             "updated": now}
+
+async def gateio_spot():
+    venue = "gateio"
+    while True:
+        try:
+            async with websockets.connect("wss://api.gateio.ws/ws/v4/",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({
+                    "time": int(time.time()), "channel": "spot.trades",
+                    "event": "subscribe", "payload": ["BTC_USDT"]
+                }))
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("channel") != "spot.trades" or msg.get("event") != "update":
+                        continue
+                    trade = msg.get("result") or {}
+                    stamp = trade.get("create_time_ms") or trade.get("create_time")
+                    record_trade(venue, trade.get("side"), trade.get("price"),
+                                 trade.get("amount"), stamp)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
+
+async def bitfinex_spot():
+    venue = "bitfinex"
+    while True:
+        try:
+            async with websockets.connect("wss://api-pub.bitfinex.com/ws/2",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({
+                    "event": "subscribe", "channel": "trades", "symbol": "tBTCUSD"
+                }))
+                channel_id = None
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if isinstance(msg, dict):
+                        if msg.get("event") == "subscribed" and msg.get("channel") == "trades":
+                            channel_id = msg.get("chanId")
+                        continue
+                    if not isinstance(msg, list) or len(msg) < 3:
+                        continue
+                    if channel_id is not None and msg[0] != channel_id:
+                        continue
+                    # Ignore the initial snapshot and "tu" updates: only "te"
+                    # is a new live execution, preventing duplicate print counts.
+                    if msg[1] != "te" or not isinstance(msg[2], list) or len(msg[2]) < 4:
+                        continue
+                    _, stamp, signed_size, price = msg[2][:4]
+                    try:
+                        signed_size = float(signed_size)
+                    except (TypeError, ValueError):
+                        continue
+                    side = "buy" if signed_size > 0 else "sell" if signed_size < 0 else None
+                    record_trade(venue, side, price, abs(signed_size), stamp)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
 
 async def kraken_spot():
     venue = "kraken"
@@ -257,6 +445,57 @@ async def bybit_spot():
                         continue
                     for trade in msg.get("data", []):
                         record_trade(venue, str(trade.get("S", "")).lower(), trade.get("p"), trade.get("v"), trade.get("T"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
+
+async def bitstamp_spot():
+    venue = "bitstamp"
+    while True:
+        try:
+            async with websockets.connect("wss://ws.bitstamp.net", ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({"event": "bts:subscribe",
+                                          "data": {"channel": "live_trades_btcusd"}}))
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("event") != "trade" or msg.get("channel") != "live_trades_btcusd":
+                        continue
+                    trade = msg.get("data", {})
+                    trade_type = str(trade.get("type"))
+                    side = "buy" if trade_type == "0" else "sell" if trade_type == "1" else None
+                    stamp = trade.get("microtimestamp") or trade.get("timestamp")
+                    if stamp is not None and str(stamp).isdigit() and len(str(stamp)) > 10:
+                        stamp = float(stamp) / 1_000_000
+                    record_trade(venue, side, trade.get("price"), trade.get("amount"), stamp)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
+
+async def gemini_spot():
+    venue = "gemini"
+    while True:
+        try:
+            async with websockets.connect(
+                "wss://api.gemini.com/v1/marketdata/BTCUSD?heartbeat=true&top_of_book=true",
+                ping_interval=20, ping_timeout=20
+            ) as ws:
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    for event in msg.get("events", []):
+                        if event.get("type") != "trade":
+                            continue
+                        maker_side = str(event.get("makerSide", "")).lower()
+                        side = "sell" if maker_side == "bid" else "buy" if maker_side == "ask" else None
+                        stamp = msg.get("timestampms") or msg.get("timestamp")
+                        record_trade(venue, side, event.get("price"), event.get("amount"), stamp)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

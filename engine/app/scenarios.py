@@ -38,7 +38,9 @@ def build_market_scenarios(frames, market_path, swing_levels, spot, market=None,
     one = float(timeframe_scores.get("1m") or 0.0)
     three = float(timeframe_scores.get("3m") or 0.0)
     five = float(timeframe_scores.get("5m") or 0.0)
-    path_score = float(path.get("score") or 0.0)
+    # Use the chart-only path score; spot flow and Kalshi quotes are added
+    # separately below and must not be counted twice.
+    path_score = float(path.get("technical_score") or 0.0)
     flow_evidence = _spot_flow_evidence(flow)
     flow_score = flow_evidence["score"] if flow_evidence["available"] else 0.0
     flow_delta = float(flow.get("delta") or 0.0) if flow.get("available") else 0.0
@@ -188,5 +190,5 @@ def build_market_scenarios(frames, market_path, swing_levels, spot, market=None,
         },
         "seconds_remaining": seconds,
         "time_remaining": seconds_label,
-        "note": "Scenario indices rank chart evidence only. They are not calibrated probabilities, settlement forecasts or guarantees."
+        "note": "Scenario indices blend chart structure, momentum, spot participation, volume and exhaustion evidence. They are relative evidence scores, not calibrated probabilities or settlement forecasts."
     }

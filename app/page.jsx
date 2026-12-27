@@ -237,7 +237,7 @@ function App() {
         <div className="connection"><b className={connection === "live" ? "on" : "off"}>{connection === "live" ? "● LIVE FEED" : "● " + connection.toUpperCase()}</b><small>{freshness == null ? "Awaiting tick" : freshness + "s ago"}</small><button onClick={() => loadHistory()} aria-label="Refresh market data"><RefreshCw size={16} /></button></div>
       </header>
       <nav className="department-nav" aria-label="Intelligence departments">
-        <a href="#command-center">BTC / USD</a><a href="#live-candle-chart">CANDLE MAP</a><a href="#tug-of-war">SPOT FLOW</a><a href="#settlement">SETTLEMENT</a><a href="#technical">TECHNICAL LEAN</a><a href="#market-path">LIVE FORECAST</a><a href="#scenarios">SCENARIOS</a><a href="#chart-diagnostics">DEEP DIAGNOSTICS</a><a href="#contracts">CONTRACTS</a><a href="#risk-center">RISK</a><a href="#performance">ROUND EVOLUTION</a>
+        <a href="#command-center">MARKET</a><a href="#live-candle-chart">CHART</a><a href="#prediction-deck">DECISIONS</a><a href="#tug-of-war">SPOT FLOW</a><a href="#chart-diagnostics">DIAGNOSTICS</a><a href="#contracts">EXECUTION</a><a href="#performance">ROUND LOG</a>
       </nav>
 
       <div className="hero" id="command-center" style={{ gridTemplateColumns: "1fr" }}>
@@ -255,7 +255,12 @@ function App() {
 
       </div>
 
-      <section className="panel candle-workspace" id="live-candle-chart">
+      
+
+        
+
+
+<section className="panel candle-workspace" id="live-candle-chart">
         <div className="heading chart-workspace-head">
           <div><label>LIVE BTC CANDLE MAP · {chartTf.toUpperCase()}</label><small>PRICE ACTION + INDICATORS + FORWARD SCENARIO</small></div>
           <div className="forecast-state"><b className={forecastSide === "UP" ? "green" : forecastSide === "DOWN" ? "red" : "gold"}>{forecastSide === "WAIT" ? "FORECAST WAITING" : forecastSide + " PATH"}</b><small>{marketPath?.available ? "PATH STRENGTH " + marketPath.strength_index + "/100" : "AWAITING LIVE PATH ENGINE"}</small></div>
@@ -304,6 +309,207 @@ function App() {
           </div>
           <div className="chartstats"><span>LAST CANDLE <b>{chartBars.length ? money(chartBars[chartBars.length-1].close) : "—"}</b></span><span>FORECAST TARGET <b>{forecastSide !== "WAIT" ? money(forecastPrimary[4].price) : "WAITING FOR ALIGNMENT"}</b></span><span>PATH STRENGTH <b>{forecastSide !== "WAIT" ? marketPath.strength_index + "/100 · EVIDENCE INDEX" : "—"}</b></span><span>INVALIDATION <b>{invalidationPrice != null && forecastSide !== "WAIT" ? money(invalidationPrice) : "—"}</b></span></div>
           <p className="chart-forecast-note">{forecastSide === "WAIT" ? "The engine is not forcing a direction. Forecast paths appear when the live 1m-led path engine has a directional read." : "Forecast begins at the latest actual candle. Solid path = leading scenario; dashed path = alternate opposing scenario. The invalidation line is a structural warning level, not a guaranteed stop or price prediction."}</p>
+        </div>
+      </section>
+
+      <section className="panel tug-panel" id="tug-of-war">
+          <div className="heading"><div><label>BTC SPOT BUYERS VS SELLERS · TUG OF WAR</label><small>REAL AGGRESSOR TRADES · SPOT ONLY · NO KALSHI CONTRACTS OR PERPETUALS</small></div><small>{spotPressure?.venues_live ?? 0}/{spotPressure?.venues_total ?? 5} FEEDS LIVE</small></div>
+          <div className="tug-grid">
+            {[
+              {key:"immediate",title:"IMMEDIATE PRESSURE",range:"15s · 30s · 1m",d:spotPressure?.groups?.immediate},
+              {key:"short_term",title:"SHORT-TERM PRESSURE",range:"3m · 5m",d:spotPressure?.groups?.short_term},
+              {key:"round",title:"ROUND PRESSURE",range:"10m · 15m",d:spotPressure?.groups?.round}
+            ].map(group => {
+              const d=group.d || {};
+              const buy=d.available && d.buy_percent != null ? Number(d.buy_percent) : null;
+              const sell=d.available && d.sell_percent != null ? Number(d.sell_percent) : null;
+              return <div className="tug-card" key={group.key}>
+                <div className="tug-card-head"><b>{group.title}</b><strong className={buy == null ? "gold" : buy > 55 ? "green" : buy < 45 ? "red" : "gold"}>{buy == null ? "WAITING" : buy.toFixed(1)+"% BUY"}</strong></div>
+                <small className="tug-range">{group.range}</small>
+                <div className="tug-bar"><i style={{width:(buy == null ? 50 : buy)+"%"}} /></div>
+                <div className="tug-sides"><span className="green">BUY {buy == null ? "—" : buy.toFixed(1)+"%"}</span><span className="red">SELL {sell == null ? "—" : sell.toFixed(1)+"%"}</span></div>
+                <div className="tug-amounts"><div><small>BUY NOTIONAL</small><b>{d.available ? money(Number(d.buy_usd || 0)) : "—"}</b></div><div><small>SELL NOTIONAL</small><b>{d.available ? money(Number(d.sell_usd || 0)) : "—"}</b></div></div>
+                <small className="tug-foot">{d.available ? (d.trades || 0)+" trades · "+(d.venues_live || 0)+" venues contributing" : "Waiting for classified spot trades"}</small>
+              </div>;
+            })}
+          </div>
+          <div className="tug-status">
+            <span className={spotPressure?.seller_takeover ? "red" : spotPressure?.buyer_takeover ? "green" : "gold"}>{spotPressure?.seller_takeover ? "SELLERS TAKING CONTROL" : spotPressure?.buyer_takeover ? "BUYERS TAKING CONTROL" : spotPressure?.side || "WAITING FOR FLOW"}</span>
+            <b>{spotPressure?.seller_takeover ? "Immediate selling is now confirmed by the short-term pressure group." : spotPressure?.buyer_takeover ? "Immediate buying is now confirmed by the short-term pressure group." : spotPressure?.acceleration || "Waiting for aligned pressure readings."}</b>
+            <small className="tug-foot">IMMEDIATE BTC PRICE RESPONSE: {spotPressure?.price_reaction_immediate_bps == null ? "WAITING" : (spotPressure.price_reaction_immediate_bps > 0 ? "+" : "")+Number(spotPressure.price_reaction_immediate_bps).toFixed(2)+" bps"} · {spotPressure?.price_reaction_immediate_bps == null ? "Not enough fresh price prints" : spotPressure.price_reaction_immediate_bps < -2 ? "Selling is pushing price lower" : spotPressure.price_reaction_immediate_bps > 2 ? "Price is rising despite flow; possible absorption" : "Price is holding relatively steady; watch for absorption"}</small>
+            <small className="tug-foot">ROUND CVD · COINBASE: {spotPressure?.round_cvd_available ? (Number(spotPressure.round_cvd) > 0 ? "+" : "") + Number(spotPressure.round_cvd).toFixed(4) + " BTC" : "WARMING"} · Resets with each new Kalshi round</small>
+            <small className="tug-foot">LARGE SPOT PRINTS · LAST 5M · ≥$100K: {spotPressure?.large_trades ? "BUY " + money(spotPressure.large_trades.buy_usd) + " (" + spotPressure.large_trades.buy_count + ") · SELL " + money(spotPressure.large_trades.sell_usd) + " (" + spotPressure.large_trades.sell_count + ")" : "WAITING"}{spotPressure?.large_trades?.largest ? " · LARGEST " + spotPressure.large_trades.largest.side.toUpperCase() + " " + money(spotPressure.large_trades.largest.notional_usd) + " ON " + spotPressure.large_trades.largest.venue.toUpperCase() : ""}</small>
+            <small className="tug-foot">FLOW / PRICE ABSORPTION: {kalshiPrediction?.spot_flow_evidence?.absorption ? "POSSIBLE ABSORPTION DETECTED · FLOW IS NOT MOVING PRICE IN ITS DIRECTION" : kalshiPrediction?.spot_flow_evidence?.price_confirmed ? "PRICE CONFIRMS AGGRESSOR FLOW" : "NO CONFIRMED ABSORPTION PATTERN"}</small>
+          </div>
+          <div className="tug-feeds">{Object.entries(spotPressure?.feeds || {}).map(([name,feed]) => <span key={name} className={feed.status === "LIVE" ? "green" : "muted"}>{name.toUpperCase()} · {feed.status}{feed.age_seconds != null ? " "+feed.age_seconds+"s" : ""}</span>)}</div>
+          <small className="tug-disclaimer">{spotPressure?.method || "Waiting for live multi-exchange spot trade data."} This measures executed taker flow, not a guaranteed prediction.</small>
+        </section>
+
+
+      <section className="prediction-deck" id="prediction-deck">
+        <div className="prediction-deck-heading">
+          <div><span className="deck-eyebrow">DECISION ENGINE / LIVE ROUND</span><h2>Two independent reads. One market.</h2><p>Broad BTC direction and strike-specific settlement are evaluated separately. Each call carries its own challenge signals.</p></div>
+          <div className="deck-round"><small>ROUND CLOCK</small><b>{String(minutesLeft).padStart(2, "0")}:{String(secondsRemainder).padStart(2, "0")}</b><span>{hasLiveStrike ? "ACTIVE KALSHI ROUND" : "WAITING FOR ACTIVE STRIKE"}</span></div>
+        </div>
+        <div className="prediction-columns">
+          <article className="prediction-module technical-module">
+            <div className="module-heading"><span>01 / MARKET DIRECTION</span><b>BTC TECHNICAL</b></div>
+            <section className={"livelean " + (lean === "UP" ? "leanup" : lean === "DOWN" ? "leandown" : "leanneutral")}>
+          <div className="leanmain"><div className="leanicon">{lean === "UP" ? <TrendingUp /> : lean === "DOWN" ? <TrendingDown /> : <Activity />}</div><div><label>OVERALL TECHNICAL MARKET LEAN</label><h2>{lean} <span>LEAN</span></h2><p>{leanReason}</p></div></div>
+          <div className="leanmeter"><div className="leanvalue">{leanStrength}<small>/ 100 STRENGTH</small></div><div className="confidence"><i style={{ width: leanStrength + "%" }} /></div><small>{engineState ? "Broad multi-source market direction · evidence index, not probability" : "Waiting for Python multi-source engine"}</small></div>
+        </section>
+            <section className="panel flip-panel" id="risk-center">
+        <div className="heading"><label>OVERALL TECHNICAL REVERSAL RISK · MARKET RADAR</label><small className={flipLevel === "HIGH" ? "red" : flipLevel === "ELEVATED" ? "gold" : "green"}>{flipLevel}</small></div>
+        <div className="flip-grid">
+          <div><strong className={flipRisk >= 70 ? "red" : flipRisk >= 42 ? "gold" : "green"}>{flipRisk}<small>/100</small></strong><span>OPPOSING PRESSURE SCORE</span><div className="flipbar"><i style={{width: flipRisk + "%"}} /></div></div>
+          <div className="flip-copy"><b>{flipWarning}</b><p>{engineState ? "Measures opposing evidence against the broader technical market lean using momentum, VWAP, volume, structure, trade flow and synchronized order-book evidence. This is not the settlement-specific reversal score." : "Python engine not connected: " + (engineError || "waiting for backend response") + ". No independent local prediction is generated."}</p></div>
+        </div>
+        <div className="sourcechips">{(engineState?.sources_used || ["Waiting for Python engine indicators"]).map(source => <span key={source}>{source.replaceAll("_"," ")}</span>)}</div>
+      </section>
+          </article>
+          <article className="prediction-module settlement-module">
+            <div className="module-heading"><span>02 / ROUND OUTCOME</span><b>KALSHI SETTLEMENT</b></div>
+            <section className="panel kalshi-outcome" id="settlement">
+        <div className="heading"><label>PRIMARY PREDICTION · KALSHI BTC 15-MINUTE SETTLEMENT</label><small>{kalshiPrediction?.stability_status || (kalshiMarket?.available ? "LIVE MARKET" : "WAITING FOR MARKET")}</small></div>
+        <div className="ko-grid settlement-dual-grid">
+          <div className="ko-main">
+            <span className="muted">PREDICTED SETTLEMENT SIDE</span>
+            <strong className={kalshiSide === "ABOVE" ? "green" : kalshiSide === "BELOW" ? "red" : "gold"}>{kalshiSide}</strong>
+            <small>{kalshiPrediction?.reason || kalshiMarket?.reason || "Waiting for Kalshi's active contract and published target."}</small>
+          </div>
+          <div className={"early-signal-card " + (earlySignal?.direction === "UP" ? "early-up" : earlySignal?.direction === "DOWN" ? "early-down" : "early-neutral")}>
+            <div className="early-signal-head"><span>EARLY DIRECTIONAL SIGNAL</span><b>{earlySignal?.status || "WAITING"}</b></div>
+            <strong>{earlySignal?.available ? earlySignal.direction : "—"}</strong>
+            <small>{earlySignal?.available ? earlySignal.status + " · " + earlySignal.strength + "/100 evidence" : earlySignal?.reason || "Waiting for live directional evidence."}</small>
+            <p>{earlySignal?.reason || "This independent signal detects emerging pressure without changing the settlement forecast."}</p>
+            <div className="early-signal-foot"><span>ALIGNED GROUPS <b>{earlySignal?.aligned_groups?.length ?? "—"}</b></span><span>STRIKE LEAN <b>{earlySignal?.strike_lean_direction || "—"}</b></span></div>
+          </div>
+          <div className="ko-metrics">
+            <div><small>OFFICIAL TARGET</small><b>{hasLiveStrike ? money(strikePrice) : "—"}</b></div>
+            <div><small>LIVE SPOT</small><b>{price ? money(price) : "—"}</b></div>
+            <div><small>DISTANCE</small><b className={distance >= 0 ? "green" : "red"}>{hasStrike ? money(distance) : "—"}</b></div>
+            <div><small>TIME LEFT</small><b>{String(Math.floor(secondsLeft / 60)).padStart(2,"0")}:{String(secondsLeft % 60).padStart(2,"0")}</b></div>
+            <div><small>EVIDENCE STRENGTH</small><b>{kalshiPrediction?.available ? kalshiPrediction.strength + "/100" : "—"}</b></div>
+            <div><small>CONFIRMED SIDE</small><b>{kalshiConfirmed}</b></div>
+          </div>
+        </div>
+        <div className="ko-foot"><span>{kalshiMarket?.ticker || "Kalshi KXBTC15M"}</span><span>{kalshiMarket?.available ? "Target refreshes automatically as each round changes" : "No strike guessed or carried over from an expired round"}</span><span>RAW SIGNAL · {kalshiPrediction?.raw_side || "—"}</span></div>
+        <div className="settlement-zone-meta">
+          <span>PREDICTION CONVICTION <b>{predictionConviction?.available ? predictionConviction.score + "/100 · " + predictionConviction.label : "WAITING"}</b></span>
+          <span>SUPPORTING INPUTS <b>{predictionConviction?.available ? predictionConviction.supporting_inputs : "—"}</b></span>
+          <span>CONFLICTING INPUTS <b>{predictionConviction?.available ? predictionConviction.opposing_inputs : "—"}</b></span>
+          <span>EVIDENCE COVERAGE <b>{predictionConviction?.available ? predictionConviction.evidence_coverage_pct + "%" : "—"}</b></span>
+        </div>
+        <p className="muted">{predictionConviction?.meaning || "Prediction conviction is an independent evidence score, not a settlement probability."}</p>
+        <div className="settlement-intelligence">
+          <div className="settlement-intel-head"><b>SETTLEMENT CONFIDENCE BREAKDOWN</b><small>WEIGHTED EVIDENCE · NOT WIN PROBABILITY</small></div>
+          <div className="settlement-evidence-grid">{(kalshiPrediction?.confidence_breakdown || []).map((item) => <div className="settlement-evidence" key={item.name}>
+            <div><b>{item.name}</b><strong className={item.score > .08 ? "green" : item.score < -.08 ? "red" : "gold"}>{item.score > 0 ? "+" : ""}{Number(item.score).toFixed(2)}</strong></div>
+            <span>{item.detail}</span><small>{Math.round(Number(item.weight || 0) * 100)}% model weight</small>
+          </div>)}</div>
+          <div className="settlement-zone-meta">
+            <span>ADAPTIVE MOVE FACTOR <b>{kalshiPrediction?.adaptive_move_multiplier ? Number(kalshiPrediction.adaptive_move_multiplier).toFixed(2) + "×" : "—"}</b></span>
+            <span>LIVE ROUND VOL WEIGHT <b>{kalshiPrediction?.realized_volatility_weight != null ? Math.round(kalshiPrediction.realized_volatility_weight * 100) + "%" : "WARMING"}</b></span>
+            <span>TIMEFRAME COVERAGE <b>{kalshiPrediction?.data_coverage ? kalshiPrediction.data_coverage.ready_timeframes + "/" + (kalshiPrediction.data_coverage.total_timeframes || 5) : "—"}</b></span>
+          </div>
+          <p className="muted">{kalshiPrediction?.expected_move_method || "Adaptive expected-move estimate waiting for data."} · {kalshiPrediction?.benchmark_note || "Waiting for benchmark context."}</p>
+        </div>
+        <p className="muted">{kalshiMarket?.reason || "Spot is a live exchange proxy. Kalshi settlement uses CF Benchmarks BRTI 60-second averages; evidence strength is not a win probability."}</p>
+      </section>
+            <section className={"livelean strikelean " + (strikeLean?.side === "ABOVE" ? "leanup" : strikeLean?.side === "BELOW" ? "leandown" : "leanneutral")}>
+          <div className="leanmain"><div className="leanicon">{strikeLean?.side === "ABOVE" ? <TrendingUp /> : strikeLean?.side === "BELOW" ? <TrendingDown /> : <Target />}</div><div><label>KALSHI STRIKE TECHNICAL LEAN{strikeLean?.stale_feed ? " · REFRESH DELAYED" : ""}</label><h2>{strikeLean?.side || "WAIT"} <span>{strikeLean?.side === "ABOVE" || strikeLean?.side === "BELOW" ? "LEAN" : ""}</span></h2><p>{strikeLean?.reason || "Waiting for a fresh active Kalshi strike and live technical data."}</p></div></div>
+          <div className="leanmeter"><div className="leanvalue">{strikeLean?.available ? strikeLean.strength : "—"}<small>/ 100 STRENGTH</small></div><div className="confidence"><i style={{ width: (strikeLean?.available ? strikeLean.strength : 0) + "%" }} /></div><small>{strikeLean?.available ? "Strike-relative evidence index · not a probability" : "No fresh strike-relative reading"}</small></div>
+        </section>
+            <section className="panel flip-panel settlement-reversal-panel">
+        <div className="heading"><label>SETTLEMENT PREDICTION REVERSAL RISK</label><small className={settlementStatus === "REVERSAL WATCH" || settlementStatus === "BIAS WEAKENING" ? "gold" : settlementStatus === "REVERSAL CONFIRMED" ? "red" : "green"}>{settlementStatus}</small></div>
+        <div className="flip-grid">
+          <div>
+            <strong className={settlementPressure == null ? "gold" : settlementPressure >= 30 ? "red" : settlementPressure >= 16 ? "gold" : "green"}>{settlementPressure == null ? "—" : settlementPressure}<small>/100</small></strong>
+            <span>OPPOSING PRESSURE AGAINST {kalshiSide === "ABOVE" ? "ABOVE" : kalshiSide === "BELOW" ? "BELOW" : "CURRENT SETTLEMENT BIAS"}</span>
+            <div className="flipbar"><i style={{width: (settlementPressure == null ? 0 : settlementPressure) + "%"}} /></div>
+          </div>
+          <div className="flip-copy">
+            <b>{settlementWarning}</b>
+            <p>{kalshiPrediction?.available ? "This score is calculated specifically against the held Kalshi settlement prediction using strike position, fast momentum and broader technical evidence. It is an opposing-pressure index, not the probability that the prediction will flip." : "Waiting for an active Kalshi settlement prediction. No settlement-specific reversal score is available yet."}</p>
+          </div>
+        </div>
+        <div className="settlement-zone-meta">
+          <span>SETTLEMENT SIDE <b>{kalshiSide}</b></span>
+          <span>STABILITY INDEX <b>{settlementConfidence == null ? "—" : settlementConfidence + "/100"}</b></span>
+          <span>CONFIDENCE DECAY <b>{settlementDecay == null ? "—" : settlementDecay.toFixed(1) + " pts"}</b></span>
+          <span>OPPOSING CANDIDATE <b>{settlementCandidate || "NONE"}</b></span>
+          <span>FLIP SAMPLES <b>{settlementSamples}</b></span>
+        </div>
+        <p className="muted">A warning means the current settlement call is weakening; it does not change the predicted side by itself. The engine requires its reversal confirmation rules before switching the held settlement prediction. Stability index and pressure are evidence measures, not win probabilities.</p>
+      </section>
+          </article>
+        </div>
+        <div className="forecast-deck">
+          <div className="forecast-deck-heading"><span>03 / WHAT HAPPENS NEXT</span><h3>Path forecast & scenario map</h3></div>
+          <div className="forecast-deck-grid"><section className="panel market-path" id="market-path">
+        <div className="heading"><div><label>LIVE MARKET PATH FORECAST</label><small>1m LEADS · 3m CONFIRMS · 5m CONTEXT</small></div><small>{marketPath?.available ? "LIVE CHART READ" : "WARMING UP"}</small></div>
+        <div className="ko-grid">
+          <div className="ko-main">
+            <span className="muted">LIKELY NEXT-MOVE PRESSURE</span>
+            <strong className={marketPath?.side === "UP" ? "green" : marketPath?.side === "DOWN" ? "red" : "gold"}>{marketPath?.status || "WAITING FOR CHART DATA"}</strong>
+            <small>{marketPath?.reason || "Waiting for live 1m, 3m and 5m chart evidence."}</small>
+          </div>
+          <div className="ko-metrics">
+            <div><small>PATH SIDE</small><b>{marketPath?.side || "—"}</b></div>
+            <div><small>PATH STRENGTH</small><b>{marketPath?.available ? marketPath.strength_index + "/100" : "—"}</b></div>
+            <div><small>ACTIVE 1m MOVE</small><b className={Number(marketPath?.active_1m_move) > 0 ? "green" : Number(marketPath?.active_1m_move) < 0 ? "red" : "gold"}>{marketPath?.active_1m_move != null ? money(marketPath.active_1m_move) : "—"}</b></div>
+            <div><small>STRIKE DISTANCE</small><b>{marketPath?.distance_to_strike != null ? money(marketPath.distance_to_strike) : "—"}</b></div>
+            <div><small>MOVE NEEDED</small><b>{marketPath?.estimated_remaining_move != null ? money(marketPath.estimated_remaining_move) : "—"}</b></div>
+            <div><small>STRIKE RECOVERY</small><b>{marketPath?.strike_recovery_status || "—"}</b></div>
+          </div>
+        </div>
+        <div className="evidence-grid">
+          {["1m","3m","5m"].map(tf => {
+            const score = marketPath?.timeframe_scores?.[tf];
+            return <div className="evidence-item" key={tf}>
+              <small>{tf} LIVE CHART SCORE</small>
+              <b className={score > 0.10 ? "green" : score < -0.10 ? "red" : "gold"}>{score == null ? "WARMING UP" : (score > 0 ? "+" : "") + Number(score).toFixed(2)}</b>
+              <span>Closed candle score: {marketPath?.completed_timeframe_scores?.[tf] == null ? "not ready" : Number(marketPath.completed_timeframe_scores[tf]).toFixed(2)}</span>
+            </div>;
+          })}
+          <div className="evidence-item"><small>REVERSAL / THESIS CHECK</small><b className={marketPath?.thesis_status === "INVALIDATION PRESSURE" || marketPath?.thesis_status === "KALSHI / SETTLEMENT DISAGREEMENT" ? "red" : marketPath?.opposes_settlement_prediction ? "gold" : "green"}>{marketPath?.thesis_status || "WAITING"}</b><span>{marketPath?.explosive_move ? "Explosive " + marketPath.explosive_move + " move detected" : "No explosive 1m candle detected"}</span></div>
+          <div className="evidence-item"><small>KALSHI RAPID REPRICING</small><b className={marketPath?.kalshi_repricing?.alert ? "gold" : "green"}>{marketPath?.kalshi_repricing?.alert ? marketPath.kalshi_repricing.side + " REPRICING ALERT" : "NO RAPID REPRICING ALERT"}</b><span>{marketPath?.kalshi_repricing?.reason || "Waiting for fresh quote history"}</span></div>
+        </div>
+        <div className="evidence-grid">
+          {["UP","DOWN"].map(side => {
+            const item = sideOpportunities?.[side];
+            return <div className="evidence-item" key={side + "-opportunity"}>
+              <small>{side} CONTRACT OPPORTUNITY · INDEPENDENT CHECK</small>
+              <b className={item?.entry_allowed ? "green" : item?.status === "WAIT" ? "gold" : "red"}>{item?.status || "WAITING FOR FRESH QUOTES"}</b>
+              <span>{item?.available ? "Ask " + cents(item.entry_ask) + " · model settlement estimate " + item.settlement_probability + "% · " + item.entry_action : item?.reason || "Quote data unavailable"}</span>
+            </div>;
+          })}
+        </div>
+        <p className="muted">Live path scores are evidence indices, not calibrated probabilities. Rapid Kalshi repricing is an alarm to re-check the chart, not proof of settlement direction. Both contract sides are evaluated separately.</p>
+      </section><section className="panel scenario-panel" id="scenarios">
+        <div className="heading"><div><label>MARKET PATH SCENARIOS</label><small>TRIGGERS · INVALIDATION · NEARBY LEVELS</small></div><small>{scenarios?.available ? scenarios.status : "WAITING FOR CHART DATA"}</small></div>
+        <div className="scenario-summary">
+          <b className={scenarios?.dominant_scenario === "UPSIDE CONTINUATION" ? "green" : scenarios?.dominant_scenario === "DOWNSIDE CONTINUATION" ? "red" : "gold"}>{scenarios?.dominant_scenario || "WAIT"}</b>
+          <p>{scenarios?.summary || "The engine is waiting for synchronized chart evidence before ranking possible paths."}</p>
+        </div>
+        <div className="scenario-grid">
+          {(scenarios?.scenarios || []).map(item => <article className={"scenario-card " + (item.state === "LEADING" ? "scenario-leading" : "")} key={item.id}>
+            <div className="scenario-card-head"><b>{item.label}</b><strong>{item.index}<small>/100</small></strong></div>
+            <span className={item.state === "LEADING" ? "scenario-state leading" : "scenario-state"}>{item.state}</span>
+            <div className="scenario-track"><i style={{width: clamp(Number(item.index) || 0, 0, 100) + "%"}} /></div>
+            <p><b>TRIGGER</b>{item.trigger}</p>
+            <p><b>INVALIDATION</b>{item.invalidation}</p>
+            <small>{item.evidence}</small>
+          </article>)}
+        </div>
+        <div className="scenario-levels">
+          <span>SUPPORT <b>{scenarios?.levels?.support != null ? money(scenarios.levels.support) : "—"}</b></span>
+          <span>RESISTANCE <b>{scenarios?.levels?.resistance != null ? money(scenarios.levels.resistance) : "—"}</b></span>
+          <span>STRIKE <b>{scenarios?.levels?.strike != null ? money(scenarios.levels.strike) : "—"}</b></span>
+          <span>TIME LEFT <b>{scenarios?.time_remaining || "—"}</b></span>
+        </div>
+        <p className="muted">{scenarios?.note || "Scenario indices are evidence rankings, not probabilities or guarantees."}</p>
+      </section></div>
         </div>
       </section>
 
@@ -356,167 +562,18 @@ function App() {
         <p className="muted">{priceAction?.prediction_impact || "DISPLAY ONLY — this diagnostic does not change the existing settlement prediction."}</p>
       </section>
 
-      <section className="panel tug-panel" id="tug-of-war">
-          <div className="heading"><div><label>BTC SPOT BUYERS VS SELLERS · TUG OF WAR</label><small>REAL AGGRESSOR TRADES · SPOT ONLY · NO KALSHI CONTRACTS OR PERPETUALS</small></div><small>{spotPressure?.venues_live ?? 0}/{spotPressure?.venues_total ?? 5} FEEDS LIVE</small></div>
-          <div className="tug-grid">
-            {[
-              {key:"immediate",title:"IMMEDIATE PRESSURE",range:"15s · 30s · 1m",d:spotPressure?.groups?.immediate},
-              {key:"short_term",title:"SHORT-TERM PRESSURE",range:"3m · 5m",d:spotPressure?.groups?.short_term},
-              {key:"round",title:"ROUND PRESSURE",range:"10m · 15m",d:spotPressure?.groups?.round}
-            ].map(group => {
-              const d=group.d || {};
-              const buy=d.available && d.buy_percent != null ? Number(d.buy_percent) : null;
-              const sell=d.available && d.sell_percent != null ? Number(d.sell_percent) : null;
-              return <div className="tug-card" key={group.key}>
-                <div className="tug-card-head"><b>{group.title}</b><strong className={buy == null ? "gold" : buy > 55 ? "green" : buy < 45 ? "red" : "gold"}>{buy == null ? "WAITING" : buy.toFixed(1)+"% BUY"}</strong></div>
-                <small className="tug-range">{group.range}</small>
-                <div className="tug-bar"><i style={{width:(buy == null ? 50 : buy)+"%"}} /></div>
-                <div className="tug-sides"><span className="green">BUY {buy == null ? "—" : buy.toFixed(1)+"%"}</span><span className="red">SELL {sell == null ? "—" : sell.toFixed(1)+"%"}</span></div>
-                <div className="tug-amounts"><div><small>BUY NOTIONAL</small><b>{d.available ? money(Number(d.buy_usd || 0)) : "—"}</b></div><div><small>SELL NOTIONAL</small><b>{d.available ? money(Number(d.sell_usd || 0)) : "—"}</b></div></div>
-                <small className="tug-foot">{d.available ? (d.trades || 0)+" trades · "+(d.venues_live || 0)+" venues contributing" : "Waiting for classified spot trades"}</small>
-              </div>;
-            })}
-          </div>
-          <div className="tug-status">
-            <span className={spotPressure?.seller_takeover ? "red" : spotPressure?.buyer_takeover ? "green" : "gold"}>{spotPressure?.seller_takeover ? "SELLERS TAKING CONTROL" : spotPressure?.buyer_takeover ? "BUYERS TAKING CONTROL" : spotPressure?.side || "WAITING FOR FLOW"}</span>
-            <b>{spotPressure?.seller_takeover ? "Immediate selling is now confirmed by the short-term pressure group." : spotPressure?.buyer_takeover ? "Immediate buying is now confirmed by the short-term pressure group." : spotPressure?.acceleration || "Waiting for aligned pressure readings."}</b>
-            <small className="tug-foot">IMMEDIATE BTC PRICE RESPONSE: {spotPressure?.price_reaction_immediate_bps == null ? "WAITING" : (spotPressure.price_reaction_immediate_bps > 0 ? "+" : "")+Number(spotPressure.price_reaction_immediate_bps).toFixed(2)+" bps"} · {spotPressure?.price_reaction_immediate_bps == null ? "Not enough fresh price prints" : spotPressure.price_reaction_immediate_bps < -2 ? "Selling is pushing price lower" : spotPressure.price_reaction_immediate_bps > 2 ? "Price is rising despite flow; possible absorption" : "Price is holding relatively steady; watch for absorption"}</small>
-            <small className="tug-foot">ROUND CVD · COINBASE: {spotPressure?.round_cvd_available ? (Number(spotPressure.round_cvd) > 0 ? "+" : "") + Number(spotPressure.round_cvd).toFixed(4) + " BTC" : "WARMING"} · Resets with each new Kalshi round</small>
-            <small className="tug-foot">LARGE SPOT PRINTS · LAST 5M · ≥$100K: {spotPressure?.large_trades ? "BUY " + money(spotPressure.large_trades.buy_usd) + " (" + spotPressure.large_trades.buy_count + ") · SELL " + money(spotPressure.large_trades.sell_usd) + " (" + spotPressure.large_trades.sell_count + ")" : "WAITING"}{spotPressure?.large_trades?.largest ? " · LARGEST " + spotPressure.large_trades.largest.side.toUpperCase() + " " + money(spotPressure.large_trades.largest.notional_usd) + " ON " + spotPressure.large_trades.largest.venue.toUpperCase() : ""}</small>
-            <small className="tug-foot">FLOW / PRICE ABSORPTION: {kalshiPrediction?.spot_flow_evidence?.absorption ? "POSSIBLE ABSORPTION DETECTED · FLOW IS NOT MOVING PRICE IN ITS DIRECTION" : kalshiPrediction?.spot_flow_evidence?.price_confirmed ? "PRICE CONFIRMS AGGRESSOR FLOW" : "NO CONFIRMED ABSORPTION PATTERN"}</small>
-          </div>
-          <div className="tug-feeds">{Object.entries(spotPressure?.feeds || {}).map(([name,feed]) => <span key={name} className={feed.status === "LIVE" ? "green" : "muted"}>{name.toUpperCase()} · {feed.status}{feed.age_seconds != null ? " "+feed.age_seconds+"s" : ""}</span>)}</div>
-          <small className="tug-disclaimer">{spotPressure?.method || "Waiting for live multi-exchange spot trade data."} This measures executed taker flow, not a guaranteed prediction.</small>
-        </section>
+      
 
-      <section className="panel kalshi-outcome" id="settlement">
-        <div className="heading"><label>PRIMARY PREDICTION · KALSHI BTC 15-MINUTE SETTLEMENT</label><small>{kalshiPrediction?.stability_status || (kalshiMarket?.available ? "LIVE MARKET" : "WAITING FOR MARKET")}</small></div>
-        <div className="ko-grid settlement-dual-grid">
-          <div className="ko-main">
-            <span className="muted">PREDICTED SETTLEMENT SIDE</span>
-            <strong className={kalshiSide === "ABOVE" ? "green" : kalshiSide === "BELOW" ? "red" : "gold"}>{kalshiSide}</strong>
-            <small>{kalshiPrediction?.reason || kalshiMarket?.reason || "Waiting for Kalshi's active contract and published target."}</small>
-          </div>
-          <div className={"early-signal-card " + (earlySignal?.direction === "UP" ? "early-up" : earlySignal?.direction === "DOWN" ? "early-down" : "early-neutral")}>
-            <div className="early-signal-head"><span>EARLY DIRECTIONAL SIGNAL</span><b>{earlySignal?.status || "WAITING"}</b></div>
-            <strong>{earlySignal?.available ? earlySignal.direction : "—"}</strong>
-            <small>{earlySignal?.available ? earlySignal.status + " · " + earlySignal.strength + "/100 evidence" : earlySignal?.reason || "Waiting for live directional evidence."}</small>
-            <p>{earlySignal?.reason || "This independent signal detects emerging pressure without changing the settlement forecast."}</p>
-            <div className="early-signal-foot"><span>ALIGNED GROUPS <b>{earlySignal?.aligned_groups?.length ?? "—"}</b></span><span>STRIKE LEAN <b>{earlySignal?.strike_lean_direction || "—"}</b></span></div>
-          </div>
-          <div className="ko-metrics">
-            <div><small>OFFICIAL TARGET</small><b>{hasLiveStrike ? money(strikePrice) : "—"}</b></div>
-            <div><small>LIVE SPOT</small><b>{price ? money(price) : "—"}</b></div>
-            <div><small>DISTANCE</small><b className={distance >= 0 ? "green" : "red"}>{hasStrike ? money(distance) : "—"}</b></div>
-            <div><small>TIME LEFT</small><b>{String(Math.floor(secondsLeft / 60)).padStart(2,"0")}:{String(secondsLeft % 60).padStart(2,"0")}</b></div>
-            <div><small>EVIDENCE STRENGTH</small><b>{kalshiPrediction?.available ? kalshiPrediction.strength + "/100" : "—"}</b></div>
-            <div><small>CONFIRMED SIDE</small><b>{kalshiConfirmed}</b></div>
-          </div>
-        </div>
-        <div className="ko-foot"><span>{kalshiMarket?.ticker || "Kalshi KXBTC15M"}</span><span>{kalshiMarket?.available ? "Target refreshes automatically as each round changes" : "No strike guessed or carried over from an expired round"}</span><span>RAW SIGNAL · {kalshiPrediction?.raw_side || "—"}</span></div>
-        <div className="settlement-zone-meta">
-          <span>PREDICTION CONVICTION <b>{predictionConviction?.available ? predictionConviction.score + "/100 · " + predictionConviction.label : "WAITING"}</b></span>
-          <span>SUPPORTING INPUTS <b>{predictionConviction?.available ? predictionConviction.supporting_inputs : "—"}</b></span>
-          <span>CONFLICTING INPUTS <b>{predictionConviction?.available ? predictionConviction.opposing_inputs : "—"}</b></span>
-          <span>EVIDENCE COVERAGE <b>{predictionConviction?.available ? predictionConviction.evidence_coverage_pct + "%" : "—"}</b></span>
-        </div>
-        <p className="muted">{predictionConviction?.meaning || "Prediction conviction is an independent evidence score, not a settlement probability."}</p>
-        <div className="settlement-intelligence">
-          <div className="settlement-intel-head"><b>SETTLEMENT CONFIDENCE BREAKDOWN</b><small>WEIGHTED EVIDENCE · NOT WIN PROBABILITY</small></div>
-          <div className="settlement-evidence-grid">{(kalshiPrediction?.confidence_breakdown || []).map((item) => <div className="settlement-evidence" key={item.name}>
-            <div><b>{item.name}</b><strong className={item.score > .08 ? "green" : item.score < -.08 ? "red" : "gold"}>{item.score > 0 ? "+" : ""}{Number(item.score).toFixed(2)}</strong></div>
-            <span>{item.detail}</span><small>{Math.round(Number(item.weight || 0) * 100)}% model weight</small>
-          </div>)}</div>
-          <div className="settlement-zone-meta">
-            <span>ADAPTIVE MOVE FACTOR <b>{kalshiPrediction?.adaptive_move_multiplier ? Number(kalshiPrediction.adaptive_move_multiplier).toFixed(2) + "×" : "—"}</b></span>
-            <span>LIVE ROUND VOL WEIGHT <b>{kalshiPrediction?.realized_volatility_weight != null ? Math.round(kalshiPrediction.realized_volatility_weight * 100) + "%" : "WARMING"}</b></span>
-            <span>TIMEFRAME COVERAGE <b>{kalshiPrediction?.data_coverage ? kalshiPrediction.data_coverage.ready_timeframes + "/" + (kalshiPrediction.data_coverage.total_timeframes || 5) : "—"}</b></span>
-          </div>
-          <p className="muted">{kalshiPrediction?.expected_move_method || "Adaptive expected-move estimate waiting for data."} · {kalshiPrediction?.benchmark_note || "Waiting for benchmark context."}</p>
-        </div>
-        <p className="muted">{kalshiMarket?.reason || "Spot is a live exchange proxy. Kalshi settlement uses CF Benchmarks BRTI 60-second averages; evidence strength is not a win probability."}</p>
-      </section>
+      
 
 
-      <div className="lean-pair" id="technical" style={{ gridTemplateColumns: "1fr" }}>
-        <section className={"livelean " + (lean === "UP" ? "leanup" : lean === "DOWN" ? "leandown" : "leanneutral")}>
-          <div className="leanmain"><div className="leanicon">{lean === "UP" ? <TrendingUp /> : lean === "DOWN" ? <TrendingDown /> : <Activity />}</div><div><label>OVERALL TECHNICAL MARKET LEAN</label><h2>{lean} <span>LEAN</span></h2><p>{leanReason}</p></div></div>
-          <div className="leanmeter"><div className="leanvalue">{leanStrength}<small>/ 100 STRENGTH</small></div><div className="confidence"><i style={{ width: leanStrength + "%" }} /></div><small>{engineState ? "Broad multi-source market direction · evidence index, not probability" : "Waiting for Python multi-source engine"}</small></div>
-        </section>
-        <section className={"livelean strikelean " + (strikeLean?.side === "ABOVE" ? "leanup" : strikeLean?.side === "BELOW" ? "leandown" : "leanneutral")}>
-          <div className="leanmain"><div className="leanicon">{strikeLean?.side === "ABOVE" ? <TrendingUp /> : strikeLean?.side === "BELOW" ? <TrendingDown /> : <Target />}</div><div><label>KALSHI STRIKE TECHNICAL LEAN{strikeLean?.stale_feed ? " · REFRESH DELAYED" : ""}</label><h2>{strikeLean?.side || "WAIT"} <span>{strikeLean?.side === "ABOVE" || strikeLean?.side === "BELOW" ? "LEAN" : ""}</span></h2><p>{strikeLean?.reason || "Waiting for a fresh active Kalshi strike and live technical data."}</p></div></div>
-          <div className="leanmeter"><div className="leanvalue">{strikeLean?.available ? strikeLean.strength : "—"}<small>/ 100 STRENGTH</small></div><div className="confidence"><i style={{ width: (strikeLean?.available ? strikeLean.strength : 0) + "%" }} /></div><small>{strikeLean?.available ? "Strike-relative evidence index · not a probability" : "No fresh strike-relative reading"}</small></div>
-        </section>
-      </div>
+      
 
 
-      <section className="panel market-path" id="market-path">
-        <div className="heading"><div><label>LIVE MARKET PATH FORECAST</label><small>1m LEADS · 3m CONFIRMS · 5m CONTEXT</small></div><small>{marketPath?.available ? "LIVE CHART READ" : "WARMING UP"}</small></div>
-        <div className="ko-grid">
-          <div className="ko-main">
-            <span className="muted">LIKELY NEXT-MOVE PRESSURE</span>
-            <strong className={marketPath?.side === "UP" ? "green" : marketPath?.side === "DOWN" ? "red" : "gold"}>{marketPath?.status || "WAITING FOR CHART DATA"}</strong>
-            <small>{marketPath?.reason || "Waiting for live 1m, 3m and 5m chart evidence."}</small>
-          </div>
-          <div className="ko-metrics">
-            <div><small>PATH SIDE</small><b>{marketPath?.side || "—"}</b></div>
-            <div><small>PATH STRENGTH</small><b>{marketPath?.available ? marketPath.strength_index + "/100" : "—"}</b></div>
-            <div><small>ACTIVE 1m MOVE</small><b className={Number(marketPath?.active_1m_move) > 0 ? "green" : Number(marketPath?.active_1m_move) < 0 ? "red" : "gold"}>{marketPath?.active_1m_move != null ? money(marketPath.active_1m_move) : "—"}</b></div>
-            <div><small>STRIKE DISTANCE</small><b>{marketPath?.distance_to_strike != null ? money(marketPath.distance_to_strike) : "—"}</b></div>
-            <div><small>MOVE NEEDED</small><b>{marketPath?.estimated_remaining_move != null ? money(marketPath.estimated_remaining_move) : "—"}</b></div>
-            <div><small>STRIKE RECOVERY</small><b>{marketPath?.strike_recovery_status || "—"}</b></div>
-          </div>
-        </div>
-        <div className="evidence-grid">
-          {["1m","3m","5m"].map(tf => {
-            const score = marketPath?.timeframe_scores?.[tf];
-            return <div className="evidence-item" key={tf}>
-              <small>{tf} LIVE CHART SCORE</small>
-              <b className={score > 0.10 ? "green" : score < -0.10 ? "red" : "gold"}>{score == null ? "WARMING UP" : (score > 0 ? "+" : "") + Number(score).toFixed(2)}</b>
-              <span>Closed candle score: {marketPath?.completed_timeframe_scores?.[tf] == null ? "not ready" : Number(marketPath.completed_timeframe_scores[tf]).toFixed(2)}</span>
-            </div>;
-          })}
-          <div className="evidence-item"><small>REVERSAL / THESIS CHECK</small><b className={marketPath?.thesis_status === "INVALIDATION PRESSURE" || marketPath?.thesis_status === "KALSHI / SETTLEMENT DISAGREEMENT" ? "red" : marketPath?.opposes_settlement_prediction ? "gold" : "green"}>{marketPath?.thesis_status || "WAITING"}</b><span>{marketPath?.explosive_move ? "Explosive " + marketPath.explosive_move + " move detected" : "No explosive 1m candle detected"}</span></div>
-          <div className="evidence-item"><small>KALSHI RAPID REPRICING</small><b className={marketPath?.kalshi_repricing?.alert ? "gold" : "green"}>{marketPath?.kalshi_repricing?.alert ? marketPath.kalshi_repricing.side + " REPRICING ALERT" : "NO RAPID REPRICING ALERT"}</b><span>{marketPath?.kalshi_repricing?.reason || "Waiting for fresh quote history"}</span></div>
-        </div>
-        <div className="evidence-grid">
-          {["UP","DOWN"].map(side => {
-            const item = sideOpportunities?.[side];
-            return <div className="evidence-item" key={side + "-opportunity"}>
-              <small>{side} CONTRACT OPPORTUNITY · INDEPENDENT CHECK</small>
-              <b className={item?.entry_allowed ? "green" : item?.status === "WAIT" ? "gold" : "red"}>{item?.status || "WAITING FOR FRESH QUOTES"}</b>
-              <span>{item?.available ? "Ask " + cents(item.entry_ask) + " · model settlement estimate " + item.settlement_probability + "% · " + item.entry_action : item?.reason || "Quote data unavailable"}</span>
-            </div>;
-          })}
-        </div>
-        <p className="muted">Live path scores are evidence indices, not calibrated probabilities. Rapid Kalshi repricing is an alarm to re-check the chart, not proof of settlement direction. Both contract sides are evaluated separately.</p>
-      </section>
+      
  
 
-      <section className="panel scenario-panel" id="scenarios">
-        <div className="heading"><div><label>MARKET PATH SCENARIOS</label><small>TRIGGERS · INVALIDATION · NEARBY LEVELS</small></div><small>{scenarios?.available ? scenarios.status : "WAITING FOR CHART DATA"}</small></div>
-        <div className="scenario-summary">
-          <b className={scenarios?.dominant_scenario === "UPSIDE CONTINUATION" ? "green" : scenarios?.dominant_scenario === "DOWNSIDE CONTINUATION" ? "red" : "gold"}>{scenarios?.dominant_scenario || "WAIT"}</b>
-          <p>{scenarios?.summary || "The engine is waiting for synchronized chart evidence before ranking possible paths."}</p>
-        </div>
-        <div className="scenario-grid">
-          {(scenarios?.scenarios || []).map(item => <article className={"scenario-card " + (item.state === "LEADING" ? "scenario-leading" : "")} key={item.id}>
-            <div className="scenario-card-head"><b>{item.label}</b><strong>{item.index}<small>/100</small></strong></div>
-            <span className={item.state === "LEADING" ? "scenario-state leading" : "scenario-state"}>{item.state}</span>
-            <div className="scenario-track"><i style={{width: clamp(Number(item.index) || 0, 0, 100) + "%"}} /></div>
-            <p><b>TRIGGER</b>{item.trigger}</p>
-            <p><b>INVALIDATION</b>{item.invalidation}</p>
-            <small>{item.evidence}</small>
-          </article>)}
-        </div>
-        <div className="scenario-levels">
-          <span>SUPPORT <b>{scenarios?.levels?.support != null ? money(scenarios.levels.support) : "—"}</b></span>
-          <span>RESISTANCE <b>{scenarios?.levels?.resistance != null ? money(scenarios.levels.resistance) : "—"}</b></span>
-          <span>STRIKE <b>{scenarios?.levels?.strike != null ? money(scenarios.levels.strike) : "—"}</b></span>
-          <span>TIME LEFT <b>{scenarios?.time_remaining || "—"}</b></span>
-        </div>
-        <p className="muted">{scenarios?.note || "Scenario indices are evidence rankings, not probabilities or guarantees."}</p>
-      </section>
+      
 
 
       <section className="panel chart-diagnostics" id="chart-diagnostics">
@@ -529,6 +586,9 @@ function App() {
             const structure = typeof frame.structure === "object" ? frame.structure : {};
             const divergence = frame.divergence || {};
             const pattern = frame.candle_pattern || {};
+            const advanced = frame.advanced || {};
+            const stoch = advanced.stochastic_rsi || {};
+            const squeeze = advanced.squeeze || {};
             const diBias = Number(frame.plus_di) > Number(frame.minus_di) ? "BUYERS" : Number(frame.minus_di) > Number(frame.plus_di) ? "SELLERS" : "BALANCED";
             return <article className="diagnostic-card" key={tf}>
               <div className="diagnostic-head"><b>{tf.toUpperCase()}</b><strong className={frame.bias === "UP" ? "green" : frame.bias === "DOWN" ? "red" : "gold"}>{frame.ready ? frame.bias : (health.status || "WARMING")}</strong></div>
@@ -538,11 +598,26 @@ function App() {
               <div className="diagnostic-row"><span>VOLATILITY</span><b>{frame.volatility_regime || "—"}</b></div>
               <div className="diagnostic-row"><span>VOLUME RATIO</span><b>{frame.ready ? Number(frame.volume_ratio || 0).toFixed(2) + "×" : "—"}{structure.volume_confirmation ? " · CONFIRMED" : ""}</b></div>
               <div className="diagnostic-row"><span>DMI CONTROL</span><b>{frame.ready ? diBias + " · +" + Number(frame.plus_di || 0).toFixed(0) + " / −" + Number(frame.minus_di || 0).toFixed(0) : "—"}</b></div>
+              <div className="diagnostic-row"><span>STOCH RSI · K / D</span><b>{stoch.available ? Number(stoch.k).toFixed(0) + " / " + Number(stoch.d).toFixed(0) + " · " + stoch.state : "WARMING"}</b></div>
+              <div className="diagnostic-row"><span>KELTNER SQUEEZE</span><b>{squeeze.available ? squeeze.state : "WARMING"}</b></div>
               <div className="diagnostic-row"><span>DIVERGENCE</span><b className={Number(divergence.score) > 0 ? "green" : Number(divergence.score) < 0 ? "red" : "gold"}>{divergence.rsi && divergence.rsi !== "NONE" ? "RSI " + divergence.rsi : "RSI NONE"} · {divergence.macd && divergence.macd !== "NONE" ? "MACD " + divergence.macd : "MACD NONE"}</b></div>
               <div className="diagnostic-row"><span>CANDLE PATTERN</span><b>{pattern.pattern || "—"}</b></div>
               <p>{structure.detail || pattern.detail || "Waiting for confirmed candle and swing data."}</p>
             </article>;
           })}
+        </div>
+        <div className="regime-adaptation">
+          <div className="regime-adaptation-head"><b>REGIME-ADAPTIVE EVIDENCE WEIGHTING</b><small>DETERMINISTIC MULTIPLIERS · NOT TRAINED PROBABILITIES</small></div>
+          <div className="regime-adaptation-grid">{["1m","3m","5m","15m"].map(tf => {
+            const item = engineState?.regime_adaptation?.timeframes?.[tf];
+            const weights = item?.category_weights || {};
+            const pct = key => weights[key] == null ? "—" : Math.round(Number(weights[key]) * 100) + "%";
+            return <div className="regime-weight-card" key={"regime-"+tf}>
+              <b>{tf.toUpperCase()} · {item?.regime || "WARMING"}</b>
+              <span>TREND {pct("trend")} · MOMENTUM {pct("momentum")}</span>
+              <span>VOLUME {pct("volume")} · STRUCTURE {pct("structure")}</span>
+            </div>;
+          })}</div>
         </div>
         <p className="muted">Volume confirmation requires above-baseline activity and directional candle pressure. Divergence is a warning signal, not an automatic reversal call. ADX measures trend strength, not direction.</p>
       </section>
@@ -604,37 +679,9 @@ function App() {
       </section>
 
 
-      <section className="panel flip-panel" id="risk-center">
-        <div className="heading"><label>OVERALL TECHNICAL REVERSAL RISK · MARKET RADAR</label><small className={flipLevel === "HIGH" ? "red" : flipLevel === "ELEVATED" ? "gold" : "green"}>{flipLevel}</small></div>
-        <div className="flip-grid">
-          <div><strong className={flipRisk >= 70 ? "red" : flipRisk >= 42 ? "gold" : "green"}>{flipRisk}<small>/100</small></strong><span>OPPOSING PRESSURE SCORE</span><div className="flipbar"><i style={{width: flipRisk + "%"}} /></div></div>
-          <div className="flip-copy"><b>{flipWarning}</b><p>{engineState ? "Measures opposing evidence against the broader technical market lean using momentum, VWAP, volume, structure, trade flow and synchronized order-book evidence. This is not the settlement-specific reversal score." : "Python engine not connected: " + (engineError || "waiting for backend response") + ". No independent local prediction is generated."}</p></div>
-        </div>
-        <div className="sourcechips">{(engineState?.sources_used || ["Waiting for Python engine indicators"]).map(source => <span key={source}>{source.replaceAll("_"," ")}</span>)}</div>
-      </section>
       
-      <section className="panel flip-panel settlement-reversal-panel">
-        <div className="heading"><label>SETTLEMENT PREDICTION REVERSAL RISK</label><small className={settlementStatus === "REVERSAL WATCH" || settlementStatus === "BIAS WEAKENING" ? "gold" : settlementStatus === "REVERSAL CONFIRMED" ? "red" : "green"}>{settlementStatus}</small></div>
-        <div className="flip-grid">
-          <div>
-            <strong className={settlementPressure == null ? "gold" : settlementPressure >= 30 ? "red" : settlementPressure >= 16 ? "gold" : "green"}>{settlementPressure == null ? "—" : settlementPressure}<small>/100</small></strong>
-            <span>OPPOSING PRESSURE AGAINST {kalshiSide === "ABOVE" ? "ABOVE" : kalshiSide === "BELOW" ? "BELOW" : "CURRENT SETTLEMENT BIAS"}</span>
-            <div className="flipbar"><i style={{width: (settlementPressure == null ? 0 : settlementPressure) + "%"}} /></div>
-          </div>
-          <div className="flip-copy">
-            <b>{settlementWarning}</b>
-            <p>{kalshiPrediction?.available ? "This score is calculated specifically against the held Kalshi settlement prediction using strike position, fast momentum and broader technical evidence. It is an opposing-pressure index, not the probability that the prediction will flip." : "Waiting for an active Kalshi settlement prediction. No settlement-specific reversal score is available yet."}</p>
-          </div>
-        </div>
-        <div className="settlement-zone-meta">
-          <span>SETTLEMENT SIDE <b>{kalshiSide}</b></span>
-          <span>STABILITY INDEX <b>{settlementConfidence == null ? "—" : settlementConfidence + "/100"}</b></span>
-          <span>CONFIDENCE DECAY <b>{settlementDecay == null ? "—" : settlementDecay.toFixed(1) + " pts"}</b></span>
-          <span>OPPOSING CANDIDATE <b>{settlementCandidate || "NONE"}</b></span>
-          <span>FLIP SAMPLES <b>{settlementSamples}</b></span>
-        </div>
-        <p className="muted">A warning means the current settlement call is weakening; it does not change the predicted side by itself. The engine requires its reversal confirmation rules before switching the held settlement prediction. Stability index and pressure are evidence measures, not win probabilities.</p>
-      </section>
+      
+      
 
       <section className="panel reasoning-panel">
         <div className="heading"><label>PREDICTION REASONING ENGINE</label><small>{engineState ? "LIVE EVIDENCE" : "WAITING FOR ENGINE"}</small></div>
@@ -671,12 +718,14 @@ function App() {
             <div className="evidence-item"><small>RSI · 14</small><b className={technical?.rsi >= 55 ? "green" : technical?.rsi <= 45 ? "red" : "gold"}>{technicalReady ? Number(technical.rsi).toFixed(1) : "—"}</b><span>{technicalReady ? technical.rsi >= 70 ? "Overbought zone" : technical.rsi <= 30 ? "Oversold zone" : technical.rsi >= 55 ? "Bullish momentum regime" : technical.rsi <= 45 ? "Bearish momentum regime" : "Neutral momentum regime" : "Not ready"}</span></div>
             <div className="evidence-item"><small>CANDLE PATTERN</small><b>{technicalReady ? technical.candle_pattern?.pattern || "NONE" : "WARMING UP"}</b><span>{technical?.candle_pattern?.detail || "Pattern is context-weighted, not a standalone trigger."}</span></div>
             <div className="evidence-item"><small>MOMENTUM DIVERGENCE</small><b>{technicalReady ? "RSI " + (technical.divergence?.rsi || "NONE") + " · MACD " + (technical.divergence?.macd || "NONE") : "WARMING UP"}</b><span>Potential momentum disagreement with recent price swings; used as reversal context.</span></div>
+            <div className="evidence-item"><small>STOCHASTIC RSI · K / D</small><b>{technical?.advanced?.stochastic_rsi?.available ? Number(technical.advanced.stochastic_rsi.k).toFixed(1) + " / " + Number(technical.advanced.stochastic_rsi.d).toFixed(1) : "WARMING UP"}</b><span>{technical?.advanced?.stochastic_rsi?.state || "Momentum oscillator is waiting for sufficient history."} · secondary momentum timing, not a standalone reversal.</span></div>
             <div className="evidence-item"><small>WILLIAMS %R</small><b>{technicalReady && technical.williams_r != null ? Number(technical.williams_r).toFixed(1) : "—"}</b><span>Secondary momentum context; not counted as an independent strong trigger.</span></div>
           </div></div>
           <div className="indicator-group"><div className="group-title"><b>VOLATILITY</b><small>Range, expansion and compression</small></div><div className="evidence-grid">
             <div className="evidence-item"><small>BOLLINGER BAND LOCATION</small><b>{technicalReady ? bbPosition : "—"}</b><span>{technicalReady && technical.bb_lower != null ? "Lower " + money(technical.bb_lower) + " · Upper " + money(technical.bb_upper) : "Band data unavailable"}</span></div>
             <div className="evidence-item"><small>ATR · VOLATILITY</small><b>{technicalReady ? money(technical.atr ?? technical.atrRange) : "—"}</b><span>{technicalReady ? "15-minute average true range reference" : "Waiting for volatility history"}</span></div>
             <div className="evidence-item"><small>VOLATILITY REGIME</small><b>{engineState?.volatility_intelligence?.regime || technical?.volatility_regime || "WARMING UP"}</b><span>ATR and Bollinger width classify compression versus expansion; not a directional signal.</span></div>
+            <div className="evidence-item"><small>KELTNER CHANNEL SQUEEZE</small><b>{technical?.advanced?.squeeze?.available ? technical.advanced.squeeze.state : "WARMING UP"}</b><span>{technical?.advanced?.squeeze?.note || "Compression detection; a squeeze does not predict breakout direction."}</span></div>
           </div></div>
           <div className="indicator-group"><div className="group-title"><b>VOLUME, ORDER FLOW & LIQUIDITY</b><small>Actual traded pressure and available depth</small></div><div className="evidence-grid">
             <div className="evidence-item"><small>LIVE TRADE FLOW</small><b className={liveFlow?.available ? (liveFlow.delta > 0 ? "green" : liveFlow.delta < 0 ? "red" : "gold") : "gold"}>{liveFlow?.available ? "BUY " + Number(liveFlow.buy_percent).toFixed(0) + "% / SELL " + Number(liveFlow.sell_percent).toFixed(0) + "%" : "NOT AVAILABLE"}</b><span>{liveFlow?.available ? liveFlow.trades + " recent trades · aggressor side inferred" : liveFlow?.reason || "Waiting for classified exchange trades"}</span></div>

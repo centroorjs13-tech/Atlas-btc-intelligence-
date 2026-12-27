@@ -158,7 +158,9 @@ def calculate(rows):
     if len(rows)<55:
         return {"ready":False,"bias":"WARMING","rsi":50,"macd":0,"macd_histogram":0}
     c=[float(x["close"]) for x in rows]
-    e9,e21,e50,e200=(ema(c,n) for n in (9,21,50,200))
+    e9,e21,e50=(ema(c,n) for n in (9,21,50))
+    # Do not label a short-history EMA as a true 200-period EMA.
+    e200=ema(c,200)[-1] if len(c)>=200 else None
     fast,slow=ema(c,12),ema(c,26); macd_line=[a-b for a,b in zip(fast,slow)]
     signal_line=ema(macd_line,9); macd=macd_line[-1]; histogram=macd-signal_line[-1]
     rv=rsi(c);roc=(c[-1]/c[-6]-1)*100 if c[-6] else 0
@@ -181,13 +183,13 @@ def calculate(rows):
     last=rows[-1];rng=max(float(last["high"])-float(last["low"]),1e-9)
     candle_pressure=max(-1,min(1,((float(last["close"])-float(last["low"]))/rng)*2-1))
     ema_trend=1 if e9[-1]>e21[-1]>e50[-1] else -1 if e9[-1]<e21[-1]<e50[-1] else 0
-    long_trend=1 if c[-1]>e200[-1] else -1
+    long_trend=1 if e200 is not None and c[-1]>e200 else -1 if e200 is not None and c[-1]<e200 else 0
     dmi=adx_dmi(rows);pattern=candle_pattern(rows);div=divergence(rows[:-1])
     wr=-100*(max(float(x["high"]) for x in rows[-14:])-c[-1])/max(max(float(x["high"]) for x in rows[-14:])-min(float(x["low"]) for x in rows[-14:]),1e-12)
     score=ema_trend*1.5+long_trend*.5+(1 if histogram>0 else -1 if histogram<0 else 0)+(1 if rv>55 else -1 if rv<45 else 0)+(1 if roc>.025 else -1 if roc<-.025 else 0)+(1 if c[-1]>vwap else -1)
     return {"ready":True,"bias":"UP" if score>=2 else "DOWN" if score<=-2 else "MIXED","score":score,
       "rsi":rv,"macd":macd,"macd_signal":signal_line[-1],"macd_histogram":histogram,"roc":roc,
-      "ema9":e9[-1],"ema21":e21[-1],"ema50":e50[-1],"ema200":e200[-1],"ema_trend":ema_trend,
+      "ema9":e9[-1],"ema21":e21[-1],"ema50":e50[-1],"ema200":e200,"ema_trend":ema_trend,
       "vwap":vwap,"atr":atr,"atr_pct":atr_pct,"volatility_regime":regime,
       "bb_upper":bb_upper,"bb_mid":mid,"bb_lower":bb_lower,"bb_width_pct":bb_width_pct,
       "bb_percent_b":bb_percent_b,"volume_ratio":volume_ratio,"candle_pressure":candle_pressure,

@@ -9,7 +9,7 @@ def build_momentum_intelligence(frames, completed_frames=None, flow=None):
     frames = frames or {}
     completed_frames = completed_frames or {}
     flow = flow or {}
-    weights = {"1m": 0.50, "3m": 0.30, "5m": 0.20}
+    weights = {"1m": 0.65, "3m": 0.25, "5m": 0.10}
     rows = {}
     parts = []
     for tf, weight in weights.items():
@@ -35,7 +35,6 @@ def build_momentum_intelligence(frames, completed_frames=None, flow=None):
         rsi_change = rsi-prior_rsi
         rsi_score = tanh(rsi_change/3.0)
         rsi_level_score = tanh((rsi-50.0)/18.0)
-        score = max(-1.0,min(1.0,0.48*spread_score+0.24*hist_score+0.18*rsi_score+0.10*rsi_level_score))
         crossed_up = prior_spread <= 0 and spread > 0
         crossed_down = prior_spread >= 0 and spread < 0
         if crossed_up: macd_state = "BULLISH CROSS"
@@ -47,7 +46,38 @@ def build_momentum_intelligence(frames, completed_frames=None, flow=None):
         if hist_change>max(atr*0.002,1e-9): histogram_state += " · IMPROVING"
         elif hist_change<-max(atr*0.002,1e-9): histogram_state += " · FADING"
         rsi_state = "RISING" if rsi_change>0.35 else "FALLING" if rsi_change<-0.35 else "FLAT"
-        rows[tf]={"ready":True,"score":round(score,3),"rsi":round(rsi,1),"rsi_change":round(rsi_change,2),"rsi_state":rsi_state,"macd":round(macd,4),"signal":round(signal,4),"macd_spread":round(spread,4),"macd_state":macd_state,"histogram":round(hist,4),"histogram_change":round(hist_change,4),"histogram_state":histogram_state,"crossed_up":crossed_up,"crossed_down":crossed_down}
+
+        # 1m setup context: compression is only a watch; a breakout needs a close
+        # outside the previous completed candle and meaningful relative volume.
+        e9 = float(live.get("ema9") or live.get("close") or 0.0)
+        e21 = float(live.get("ema21") or live.get("close") or 0.0)
+        e50 = float(live.get("ema50") or live.get("close") or 0.0)
+        compression_ratio = max(abs(e9-e21), abs(e21-e50), abs(e9-e50)) / atr
+        ema_compressed = compression_ratio <= 0.45
+        volume_ratio = float(live.get("volume_ratio") or 1.0)
+        close = float(live.get("close") or 0.0)
+        high = float(live.get("high") or close)
+        low = float(live.get("low") or close)
+        prior_high = float(closed.get("high") or 0.0) if closed.get("ready") else 0.0
+        prior_low = float(closed.get("low") or 0.0) if closed.get("ready") else 0.0
+        setup_score = 0.0
+        setup_state = "NO CLEAR BREAK"
+        if prior_high and high > prior_high and close < prior_high:
+            setup_score = -0.22
+            setup_state = "UPSIDE BREAK REJECTING · LIVE"
+        elif prior_low and low < prior_low and close > prior_low:
+            setup_score = 0.22
+            setup_state = "DOWNSIDE BREAK RECLAIMING · LIVE"
+        elif prior_high and close > prior_high and volume_ratio >= 1.20:
+            setup_score = 0.16
+            setup_state = "LIVE UPSIDE BREAK · VOLUME"
+        elif prior_low and close < prior_low and volume_ratio >= 1.20:
+            setup_score = -0.16
+            setup_state = "LIVE DOWNSIDE BREAK · VOLUME"
+        elif ema_compressed:
+            setup_state = "EMA COMPRESSION · BREAKOUT WATCH"
+        score = max(-1.0,min(1.0,0.42*spread_score+0.22*hist_score+0.16*rsi_score+0.08*rsi_level_score+0.12*setup_score))
+        rows[tf]={"ready":True,"score":round(score,3),"rsi":round(rsi,1),"rsi_change":round(rsi_change,2),"rsi_state":rsi_state,"macd":round(macd,4),"signal":round(signal,4),"macd_spread":round(spread,4),"macd_state":macd_state,"histogram":round(hist,4),"histogram_change":round(hist_change,4),"histogram_state":histogram_state,"crossed_up":crossed_up,"crossed_down":crossed_down,"ema_compressed":ema_compressed,"ema_compression_ratio":round(compression_ratio,3),"setup_state":setup_state,"setup_score":round(setup_score,3),"volume_ratio":round(volume_ratio,2)}
         parts.append((score,weight))
     total_weight=sum(weight for _,weight in parts)
     score=sum(value*weight for value,weight in parts)/total_weight if total_weight else 0.0
@@ -56,7 +86,7 @@ def build_momentum_intelligence(frames, completed_frames=None, flow=None):
     if flow.get("available") and flow.get("score") is not None: flow_score=max(-1.0,min(1.0,float(flow.get("score") or 0.0)))
     conflict=bool(flow_score is not None and abs(flow_score)>=0.22 and abs(score)>=0.16 and flow_score*score<0)
     conflict_label=("BUYERS ACTIVE · BEARISH MOMENTUM" if flow_score>0 else "SELLERS ACTIVE · BULLISH MOMENTUM") if conflict else None
-    return {"available":bool(parts),"direction":direction,"score":round(score,3),"strength":round(min(100,abs(score)*100)),"timeframes":rows,"flow_score":round(flow_score,3) if flow_score is not None else None,"flow_conflict":conflict,"conflict_label":conflict_label,"note":"1m leads; 3m confirms; 5m adds context. MACD/RSI are momentum evidence, not guaranteed reversal calls."}
+    return {"available":bool(parts),"direction":direction,"score":round(score,3),"strength":round(min(100,abs(score)*100)),"timeframes":rows,"flow_score":round(flow_score,3) if flow_score is not None else None,"flow_conflict":conflict,"conflict_label":conflict_label,"primary_timeframe":"1m","timeframe_weights":{"1m":0.65,"3m":0.25,"5m":0.10},"one_minute_setup":rows.get("1m",{}).get("setup_state","WARMING"),"one_minute_ema_compressed":rows.get("1m",{}).get("ema_compressed"),"one_minute_histogram_state":rows.get("1m",{}).get("histogram_state","WARMING"),"note":"1m leads at 65%; 3m confirms at 25%; 5m adds 10% context. Compression is a watch, not a direction; breakout/rejection context is weighted lightly and shares the chart evidence family."}
 
 def build_early_directional_signal(frames, completed_frames=None, flow=None, book=None,
                                    market=None, spot=None, strike_lean=None,
@@ -75,26 +105,28 @@ def build_early_directional_signal(frames, completed_frames=None, flow=None, boo
     quote_momentum = quote_momentum or {}
     momentum = momentum or {}
 
-    if not market.get("available") or not market.get("ticker") or not spot:
+    if not spot:
         return {
             "available": False, "direction": "NEUTRAL", "status": "WAITING",
             "strength": 0, "score": 0.0, "aligned_groups": [],
-            "reason": "Waiting for the active BTC 15-minute strike and live spot price.",
+            "reason": "Waiting for a live BTC spot price.",
+            "preliminary": False, "market_status": "SPOT PENDING",
         }
-    try:
-        strike = float(market.get("floor_strike"))
-        if strike <= 0 or float(spot) <= 0 or int(market.get("seconds_remaining") or 0) <= 0:
-            raise ValueError("inactive market")
-    except (TypeError, ValueError):
-        return {
-            "available": False, "direction": "NEUTRAL", "status": "WAITING",
-            "strength": 0, "score": 0.0, "aligned_groups": [],
-            "reason": "The active strike or round timing is unavailable.",
-        }
+
+    # A fresh chart/spot lean can be published before Kalshi lists the next
+    # contract. It is explicitly preliminary and is never a settlement call.
+    market_pending = not market.get("available") or not market.get("ticker")
+    if not market_pending:
+        try:
+            strike = float(market.get("floor_strike"))
+            if strike <= 0 or float(spot) <= 0 or int(market.get("seconds_remaining") or 0) <= 0:
+                raise ValueError("inactive market")
+        except (TypeError, ValueError):
+            market_pending = True
 
     # Fast chart family: live values provide responsiveness; completed candles
     # provide stability. The 1m/3m/5m family counts as one evidence group.
-    tf_weights = {"1m": 0.45, "3m": 0.35, "5m": 0.20}
+    tf_weights = {"1m": 0.50, "3m": 0.30, "5m": 0.20}
     chart_parts = []
     timeframe_scores = {}
     for tf, weight in tf_weights.items():
@@ -134,10 +166,15 @@ def build_early_directional_signal(frames, completed_frames=None, flow=None, boo
 
     groups = []
     momentum_score = max(-1.0, min(1.0, float(momentum.get("score") or 0.0))) if momentum.get("available") else None
+    # RSI/MACD momentum uses the same 1m/3m/5m candles as the fast chart.
+    # Blend it into the chart family instead of counting it as a second vote.
+    if chart_score is not None and momentum_score is not None:
+        chart_momentum_score = 0.80 * chart_score + 0.20 * momentum_score
+    else:
+        chart_momentum_score = chart_score if chart_score is not None else momentum_score
     for name, value, weight in (
-        ("FAST CHARTS", chart_score, 0.36),
+        ("FAST CHART + RSI/MACD", chart_momentum_score, 0.58),
         ("LIVE SPOT BUYERS / SELLERS", flow_score, 0.34),
-        ("RSI + MACD MOMENTUM", momentum_score, 0.22),
         ("COINBASE ORDER BOOK", book_score, 0.04),
         ("KALSHI LIVE REPRICING", quote_score, 0.04),
     ):
@@ -170,7 +207,7 @@ def build_early_directional_signal(frames, completed_frames=None, flow=None, boo
     # can only produce EMERGING. This is not a win probability or a trade entry.
     core_aligned = [
         item for item in groups
-        if item["name"] in ("FAST CHARTS", "LIVE SPOT BUYERS / SELLERS")
+        if item["name"] in ("FAST CHART + RSI/MACD", "LIVE SPOT BUYERS / SELLERS")
         and ((direction == "UP" and item["score"] >= 0.24)
              or (direction == "DOWN" and item["score"] <= -0.24))
     ]
@@ -199,8 +236,12 @@ def build_early_directional_signal(frames, completed_frames=None, flow=None, boo
         reason += " Conflicting pressure: " + ", ".join(opposing) + "."
     if strike_direction != "NEUTRAL":
         reason += f" Kalshi Strike Lean is {strike_direction} and {'agrees' if strike_agrees else 'disagrees'}."
+    if market_pending:
+        reason += " Preliminary chart/spot assessment only; waiting for Kalshi to publish the next round's ticker and strike."
     return {
         "available": True,
+        "preliminary": market_pending,
+        "market_status": "STRIKE PENDING" if market_pending else "ACTIVE MARKET",
         "direction": direction,
         "status": status,
         "strength": strength,
@@ -215,5 +256,5 @@ def build_early_directional_signal(frames, completed_frames=None, flow=None, boo
         "strike_lean_agrees": strike_agrees,
         "market_ticker": market.get("ticker"),
         "reason": reason,
-        "score_note": "Independent early directional evidence index; not a settlement probability and never fed into Settlement Prediction.",
+        "score_note": "Entry-timing evidence index; not a settlement probability and never fed into Settlement Prediction.",
     }

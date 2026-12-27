@@ -27,33 +27,52 @@ async def fetch_current_market(client):
         response.raise_for_status()
         payload = response.json()
         markets = payload.get("markets", []) if isinstance(payload, dict) else []
-        candidates, diagnostics = [], []
+        active, upcoming, diagnostics = [], [], []
         for market in markets:
             close_value = market.get("close_time") or market.get("expected_expiration_time") or market.get("latest_expiration_time") or market.get("expiration_time")
             close_ts = _ts(close_value)
             open_ts = _ts(market.get("open_time"))
             strike = _number(market.get("floor_strike"))
-            diagnostics.append({"ticker":market.get("ticker"),"status":market.get("status"),"open_time":market.get("open_time"),"close_time":close_value,"floor_strike":market.get("floor_strike")})
-            if close_ts is None or close_ts <= now or (open_ts is not None and open_ts > now) or strike is None or strike <= 0:
+            diagnostics.append({"ticker": market.get("ticker"), "status": market.get("status"),
+                                "open_time": market.get("open_time"), "close_time": close_value,
+                                "floor_strike": market.get("floor_strike")})
+            if close_ts is None or close_ts <= now or strike is None or strike <= 0:
                 continue
-            candidates.append((close_ts, market, strike, open_ts, close_value))
-        if not candidates:
-            return {"available":False,"series_ticker":SERIES,"reason":f"Kalshi API responded, but no active BTC 15-minute market had a published floor_strike and valid time window. Returned {len(markets)} markets.","market_count":len(markets),"sample_markets":diagnostics[:3],"checked_at":checked,"source":"Kalshi public market-data API"}
-        close_ts, market, strike, open_ts, close_value = min(candidates, key=lambda row: row[0])
+            record = {
+                "available": True, "series_ticker": SERIES, "ticker": market.get("ticker"),
+                "title": market.get("title"), "status": market.get("status"), "floor_strike": strike,
+                "strike_type": market.get("strike_type"), "rules_primary": market.get("rules_primary"),
+                "open_time": market.get("open_time"), "close_time": close_value, "open_ts": open_ts,
+                "close_ts": close_ts, "seconds_remaining": max(0, int(close_ts - now)),
+                "yes_bid_dollars": market.get("yes_bid_dollars"), "yes_ask_dollars": market.get("yes_ask_dollars"),
+                "no_bid_dollars": market.get("no_bid_dollars"), "no_ask_dollars": market.get("no_ask_dollars"),
+                "last_price_dollars": market.get("last_price_dollars"), "volume_fp": market.get("volume_fp"),
+                "open_interest_fp": market.get("open_interest_fp"), "checked_at": checked,
+                "source": "Kalshi public market-data API", "market_count": len(markets)
+            }
+            if open_ts is None or open_ts <= now:
+                active.append(record)
+            else:
+                upcoming.append(record)
+        active.sort(key=lambda item: item["close_ts"])
+        upcoming.sort(key=lambda item: item["open_ts"] or float("inf"))
+        next_market = upcoming[0] if upcoming else None
+        if active:
+            result = active[0]
+            result["next_market"] = next_market
+            result["discovery_checked_at"] = time.time()
+            return result
         return {
-            "available":True,"series_ticker":SERIES,"ticker":market.get("ticker"),
-            "title":market.get("title"),"status":market.get("status"),"floor_strike":strike,
-            "strike_type":market.get("strike_type"),"rules_primary":market.get("rules_primary"),
-            "open_time":market.get("open_time"),"close_time":close_value,"open_ts":open_ts,
-            "close_ts":close_ts,"seconds_remaining":max(0,int(close_ts-now)),
-            "yes_bid_dollars":market.get("yes_bid_dollars"),"yes_ask_dollars":market.get("yes_ask_dollars"),
-            "no_bid_dollars":market.get("no_bid_dollars"),"no_ask_dollars":market.get("no_ask_dollars"),
-            "last_price_dollars":market.get("last_price_dollars"),"volume_fp":market.get("volume_fp"),
-            "open_interest_fp":market.get("open_interest_fp"),"checked_at":checked,
-            "source":"Kalshi public market-data API","market_count":len(markets)
+            "available": False, "series_ticker": SERIES,
+            "reason": f"Kalshi API responded, but no active BTC 15-minute market had a published strike and valid time window. Returned {len(markets)} markets.",
+            "market_count": len(markets), "sample_markets": diagnostics[:3],
+            "checked_at": checked, "source": "Kalshi public market-data API",
+            "next_market": next_market
         }
     except Exception as exc:
-        return {"available":False,"series_ticker":SERIES,"reason":f"Kalshi market feed error: {type(exc).__name__}: {str(exc)[:180]}","checked_at":checked,"source":"Kalshi public market-data API"}
+        return {"available": False, "series_ticker": SERIES,
+                "reason": f"Kalshi market feed error: {type(exc).__name__}: {str(exc)[:180]}",
+                "checked_at": checked, "source": "Kalshi public market-data API"}
 
 def _levels(book, side, dollars=True):
     raw = book.get(side) or []

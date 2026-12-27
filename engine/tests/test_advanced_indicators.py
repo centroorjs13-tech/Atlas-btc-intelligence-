@@ -23,6 +23,10 @@ def test_advanced_chart_indicators_return_all_requested_families():
     assert result["supertrend"]["direction"] in ("UP", "DOWN")
     assert result["zlema"]["direction"] in ("UP", "DOWN", "FLAT")
     assert result["cci"] is not None
+    assert result["stochastic_rsi"]["available"] is True
+    assert 0 <= result["stochastic_rsi"]["k"] <= 100
+    assert result["keltner"]["available"] is True
+    assert result["squeeze"]["state"] in ("SQUEEZE ON", "SQUEEZE OFF")
     assert result["obv"]["direction"] in ("UP", "DOWN", "FLAT")
     assert result["parabolic_sar"]["direction"] in ("UP", "DOWN")
     assert result["fibonacci"]["available"] is True

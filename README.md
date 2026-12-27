@@ -13,6 +13,8 @@ See [docs/architecture.md](docs/architecture.md) for the six-department design, 
 - Live directional lean (UP or DOWN) shown before a stricter confirmed signal.
 - Separate confirmed UP / DOWN / WAIT signal with timeframe conflict warnings.
 - Multi-timeframe table with EMA trend, RSI, MACD, ROC, swing structure and directional bias.
+- Advanced indicator pack includes Zero-Lag EMA, Supertrend, CCI, OBV, Parabolic SAR, Fibonacci retracements, Stochastic RSI, Keltner Channels and Bollinger/Keltner squeeze detection.
+- Regime-adaptive evidence-family weights use volatility regime and ADX to adjust trend, momentum, volume, structure and exhaustion contributions; these are deterministic evidence multipliers, not trained probabilities.
 - Automatic Kalshi BTC 15-minute active-market and strike discovery.
 - Kalshi UP / DOWN bid and ask quotes, derived from the active binary order book and refreshed on a bounded polling schedule.
 - Contract spread, top-five-level depth and UP-vs-DOWN order-book pressure.

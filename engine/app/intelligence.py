@@ -3,7 +3,8 @@ from math import tanh
 import time
 
 # Fast charts drive the 15m decision; 1h supplies context, not veto power.
-TF_WEIGHTS={"1m":0.32,"3m":0.18,"5m":0.32,"15m":0.15,"1h":0.03}
+# ATLAS is 1m-first: 1m drives the live directional read; 3m/5m confirm or challenge it, while 15m/1h provide context.
+TF_WEIGHTS={"1m":0.50,"3m":0.20,"5m":0.18,"15m":0.09,"1h":0.03}
 
 def clamp(x, lo=0, hi=100):
     return max(lo, min(hi, x))
@@ -12,14 +13,67 @@ def _sign_score(value, scale):
     if value is None or scale <= 0: return 0.0
     return tanh(float(value)/float(scale))
 
+
+def _factor_category(name):
+    """Map correlated indicator readings into a small set of evidence families."""
+    if name in ("EMA alignment", "VWAP location", "ADX / DMI trend", "Advanced trend suite"):
+        return "trend"
+    if name in ("MACD impulse", "RSI momentum", "Stochastic RSI", "Rate of change",
+                "RSI / MACD divergence", "Williams %R"):
+        return "momentum"
+    if name in ("Volume-confirmed candle",):
+        return "volume"
+    if name in ("Rolling 15-candle behavior", "Swing structure",
+                "Structure event / liquidity"):
+        return "structure"
+    if name in ("Momentum / resistance exhaustion",):
+        return "exhaustion"
+    if name in ("Volatility regime",):
+        return "volatility"
+    return "other"
+
+
+def _regime_category_weights(volatility_regime, adx):
+    """Deterministic regime adaptation; multipliers are not trained win probabilities."""
+    regime = str(volatility_regime or "NORMAL").upper()
+    strength = float(adx or 0.0)
+    weights = {
+        "trend": 1.0, "momentum": 1.0, "volume": 1.0,
+        "structure": 1.0, "exhaustion": 1.0, "volatility": 1.0,
+        "other": 1.0,
+    }
+    if regime == "EXPANDING":
+        weights.update({"trend": 0.94, "momentum": 1.12, "volume": 1.18,
+                        "structure": 1.04, "exhaustion": 1.08})
+    elif regime == "COMPRESSED":
+        weights.update({"trend": 0.90, "momentum": 1.08, "volume": 0.88,
+                        "structure": 1.16, "exhaustion": 0.96})
+    elif strength >= 25:
+        weights.update({"trend": 1.16, "momentum": 0.94, "volume": 1.04,
+                        "structure": 1.10, "exhaustion": 0.94})
+    elif strength > 0 and strength < 18:
+        weights.update({"trend": 0.86, "momentum": 1.12, "volume": 0.96,
+                        "structure": 1.14, "exhaustion": 1.08})
+    return weights
+
+def _number_or_none(value):
+    try:
+        value = float(value)
+        return value if value == value and abs(value) != float("inf") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def frame_evidence(frame, timeframe):
     if not frame.get("ready"): return None
     close=float(frame.get("close") or 0)
     atr=max(float(frame.get("atr") or 0),abs(close)*0.00005,1e-9)
     e9=float(frame.get("ema9",close));e21=float(frame.get("ema21",close))
-    e50=float(frame.get("ema50",close));e200=float(frame.get("ema200",close))
+    e50=float(frame.get("ema50",close))
+    e200=_number_or_none(frame.get("ema200"))
     ema_stack=1 if e9>e21>e50 else -1 if e9<e21<e50 else 0
-    ema_score=.7*ema_stack+.3*(1 if close>e200 else -1)
+    long_trend_score=(1 if close>e200 else -1 if close<e200 else 0) if e200 is not None else 0.0
+    ema_score=.7*ema_stack+.3*long_trend_score
     macd_score=_sign_score(frame.get("macd_histogram"),atr*.025)
     rsi=float(frame.get("rsi",50))
     rsi_score=max(-1,min(1,(rsi-50)/18))
@@ -44,6 +98,17 @@ def frame_evidence(frame, timeframe):
     wr_score=max(-.35,min(.35,(wr+50)/100))
     advanced=frame.get("advanced") or {}
     trend_pack=advanced.get("ready") and advanced or {}
+    stoch = trend_pack.get("stochastic_rsi") or {}
+    stoch_k = stoch.get("k")
+    stoch_d = stoch.get("d")
+    stoch_score = 0.0
+    if stoch.get("available") and stoch_k is not None and stoch_d is not None:
+        stoch_score = max(-1.0, min(1.0,
+            0.65 * ((float(stoch_k) - 50.0) / 50.0)
+            + 0.35 * ((float(stoch_k) - float(stoch_d)) / 30.0)))
+    squeeze = trend_pack.get("squeeze") or {}
+    if squeeze.get("available") and squeeze.get("on"):
+        vol_regime = "COMPRESSED"
     supertrend_score=float((trend_pack.get("supertrend") or {}).get("score",0) or 0)
     zlema_score=float((trend_pack.get("zlema") or {}).get("score",0) or 0)
     cci_value=trend_pack.get("cci")
@@ -62,6 +127,8 @@ def frame_evidence(frame, timeframe):
       ("EMA alignment",ema_score,.15,"9/21/50 stack; price vs EMA200"),
       ("MACD impulse",macd_score,.12,f"Histogram {float(frame.get('macd_histogram',0)):.3f}"),
       ("RSI momentum",rsi_score,.08,f"RSI {rsi:.1f}"),
+      ("Stochastic RSI",stoch_score,.035,
+       f"K {float(stoch_k):.1f} / D {float(stoch_d):.1f} · {stoch.get('state','warming')}" if stoch.get("available") and stoch_k is not None and stoch_d is not None else "Waiting for Stochastic RSI history"),
       ("Rate of change",roc_score,.08,f"ROC {float(frame.get('roc',0)):.3f}%"),
       ("VWAP location",vwap_score,.10,f"{'above' if close>float(frame.get('vwap',close)) else 'below'} VWAP"),
       ("Swing structure",structure_score,.11,structure.get("label","forming")),
@@ -77,9 +144,27 @@ def frame_evidence(frame, timeframe):
       ("Momentum / resistance exhaustion",exhaustion_score,.07,
        f"{exhaustion.get('status','WARMING')} · upside risk {exhaustion.get('upside_risk',0)}/100 · downside risk {exhaustion.get('downside_risk',0)}/100; warning only, not an automatic reversal")
     ]
-    score=sum(v*w for _,v,w,_ in factors)/sum(w for _,_,w,_ in factors)
-    return {"timeframe":timeframe,"score":score,"factors":[{"name":n,"score":round(v,3),"detail":d} for n,v,_,d in factors],
-            "volatility_regime":vol_regime,"atr_pct":atr_pct,"bb_width_pct":bb_width}
+    category_weights = _regime_category_weights(vol_regime, adx)
+    weighted_factors = []
+    for name, value, base_weight, detail in factors:
+        category = _factor_category(name)
+        multiplier = category_weights.get(category, 1.0)
+        weighted_factors.append((name, value, base_weight * multiplier, base_weight,
+                                 category, multiplier, detail))
+    score = sum(value * weight for _, value, weight, _, _, _, _ in weighted_factors) / max(
+        sum(weight for _, _, weight, _, _, _, _ in weighted_factors), 1e-9)
+    return {
+        "timeframe": timeframe, "score": score,
+        "factors": [
+            {"name": name, "score": round(value, 3), "detail": detail,
+             "category": category, "base_weight": round(base_weight, 4),
+             "regime_multiplier": round(multiplier, 3)}
+            for name, value, _, base_weight, category, multiplier, detail in weighted_factors
+        ],
+        "volatility_regime": vol_regime, "adx": round(adx, 2),
+        "category_weights": {key: round(value, 3) for key, value in category_weights.items()},
+        "atr_pct": atr_pct, "bb_width_pct": bb_width,
+    }
 
 
 def _spot_flow_evidence(flow):
@@ -89,26 +174,41 @@ def _spot_flow_evidence(flow):
         return {"available": False, "score": 0.0, "current_score": 0.0,
                 "carryover_score": 0.0, "carryover_weight": 0.0,
                 "absorption": False, "price_confirmed": False}
-    current = float(flow.get("score") if flow.get("score") is not None
-                    else float(flow.get("delta") or 0.0) * 2.5)
+    current = float(flow.get("path_adjusted_score") if flow.get("path_flow_interpretation_applied")
+                    and flow.get("path_adjusted_score") is not None else
+                    flow.get("score") if flow.get("score") is not None else float(flow.get("delta") or 0.0) * 2.5)
     current = max(-1.0, min(1.0, current))
     carry = max(-1.0, min(1.0, float(flow.get("carryover_score") or 0.0)))
     carry_weight = max(0.0, min(0.15, float(flow.get("carryover_weight") or 0.0)))
     blended = current * (1.0 - carry_weight) + carry * carry_weight
-    reaction = flow.get("price_reaction_1m_bps")
+    reaction = flow.get("price_reaction_immediate_bps")
     if reaction is None:
-        reaction = flow.get("price_reaction_immediate_bps")
+        reaction = flow.get("price_reaction_1m_bps")
     reaction = float(reaction) if reaction is not None else None
-    absorption = bool(reaction is not None and abs(reaction) >= 1.0 and blended * reaction < 0)
-    price_confirmed = bool(reaction is not None and abs(reaction) >= 1.0 and blended * reaction > 0)
-    if absorption:
-        blended *= 0.55
-    elif price_confirmed:
-        blended = max(-1.0, min(1.0, blended * 1.10))
+    price_read = str(flow.get("flow_price_read") or "")
+    absorption = bool(flow.get("path_flow_interpretation_applied") and flow.get("path_absorption") or
+        "ABSORBED" in price_read or (reaction is not None and abs(reaction) >= 1.0 and blended * reaction < 0))
+    price_confirmed = bool(flow.get("path_flow_interpretation_applied") and flow.get("path_price_confirmed") or
+        ("LIFTING PRICE" in price_read or "PRESSING PRICE LOWER" in price_read)
+        or (reaction is not None and abs(reaction) >= 1.0 and blended * reaction > 0))
+    if not flow.get("path_flow_interpretation_applied"):
+        if absorption:
+            blended *= 0.55
+        elif price_confirmed:
+            blended = max(-1.0, min(1.0, blended * 1.10))
+    venue_consensus = flow.get("venue_consensus") or {}
+    venue_disagreement = bool(venue_consensus.get("disagreement"))
+    # Split exchange tape slightly reduces confidence in the composite; it does not
+    # create a second vote or force a direction change.
+    if venue_disagreement:
+        blended *= 0.80
     return {"available": True, "score": round(max(-1.0, min(1.0, blended)), 4),
             "current_score": round(current, 4), "carryover_score": round(carry, 4),
             "carryover_weight": round(carry_weight, 3), "price_reaction_bps": reaction,
-            "absorption": absorption, "price_confirmed": price_confirmed,
+            "flow_price_read": price_read, "absorption": absorption,
+            "price_confirmed": price_confirmed, "venue_disagreement": venue_disagreement,
+            "venue_consensus": venue_consensus,
+            "flow_acceleration": flow.get("acceleration", "WAITING"),
             "venues_live": int(flow.get("venues_live") or 0)}
 
 
@@ -118,14 +218,16 @@ def _kalshi_quote_evidence(market):
     if not quotes.get("available") or market.get("quote_stale"):
         return {"available": False, "score": 0.0}
     updated = float(quotes.get("updated") or 0)
-    age = max(0.0, time.time() - updated) if updated else 9999.0
-    if age > 20:
+    age = time.time() - updated if updated else 9999.0
+    if age < 0 or age > 20:
         return {"available": False, "score": 0.0, "age_seconds": round(age, 1)}
     for prefix in ("up", "down"):
         bid, ask = quotes.get(prefix + "_bid"), quotes.get(prefix + "_ask")
-        if bid is not None and ask is not None and float(ask) - float(bid) > 0.30:
-            return {"available": False, "score": 0.0, "age_seconds": round(age, 1),
-                    "reason": "Contract spread is too wide for a reliable directional price input."}
+        if bid is not None and ask is not None:
+            bid, ask = float(bid), float(ask)
+            if bid < 0 or ask > 1 or ask < bid or ask - bid > 0.30:
+                return {"available": False, "score": 0.0, "age_seconds": round(age, 1),
+                        "reason": "Contract quote is crossed, outside binary bounds or too wide."}
     def midpoint(prefix):
         bid, ask = quotes.get(prefix + "_bid"), quotes.get(prefix + "_ask")
         bid = float(bid) if bid is not None else None
@@ -140,6 +242,7 @@ def _kalshi_quote_evidence(market):
 
 def build_state(frames, flow, book, exchanges, derivatives, previous=None, completed_frames=None, completed_1m_bars=None, kalshi_market=None):
     components=[]; technical_components=[]; factor_rows=[]; active_tf={}
+    regime_adaptation={}
     for tf,base_weight in TF_WEIGHTS.items():
         item=frame_evidence(frames.get(tf,{}),tf)
         if item:
@@ -149,6 +252,9 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
             if tf=="1m" and item["volatility_regime"]=="EXPANDING": weight*=1.08
             if tf=="1h": weight*=0.92
             active_tf[tf]=weight
+            regime_adaptation[tf]={"regime":item["volatility_regime"],
+                                   "adx":item.get("adx"),
+                                   "category_weights":item.get("category_weights",{})}
             components.append((tf,item["score"],weight))
             technical_components.append((tf,item["score"],weight))
             for factor in item["factors"]: factor_rows.append({**factor,"source":tf})
@@ -159,23 +265,29 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
         weight_sum=sum(active_tf.get(item["source"],0) for item in items)
         avg=sum(item["score"]*active_tf.get(item["source"],0) for item in items)/max(weight_sum,1e-9)
         detail=" · ".join(f'{item["source"]}: {item["detail"]}' for item in items)
-        factor_rows.append({"name":name,"source":"MULTI-TF INDICATORS","score":round(avg,3),"detail":detail})
+        factor_rows.append({"name":name,"category":items[0].get("category","other"),
+                            "source":"MULTI-TF INDICATORS","score":round(avg,3),"detail":detail})
     flow_evidence=_spot_flow_evidence(flow)
     flow_score=flow_evidence["score"] if flow_evidence["available"] else None
     cvd=float(flow.get("round_cvd",0) or 0);round_total=float(flow.get("round_buy_volume",0) or 0)+float(flow.get("round_sell_volume",0) or 0)
+    one_minute_flow=(flow.get("windows") or {}).get("1m") or {}
+    one_minute_detail=(f"rolling 1m actual notional buy ${one_minute_flow.get('buy_usd',0):,.0f} / "
+                       f"sell ${one_minute_flow.get('sell_usd',0):,.0f} across "
+                       f"{one_minute_flow.get('trades',0)} unique prints" if one_minute_flow.get("available")
+                       else "rolling 1m notional is warming")
     if round_total>0:
         cvd_score=max(-1,min(1,cvd/round_total*2.0))
         if flow_score is not None:
             # Recent aggressor flow and round CVD share Coinbase trade prints; combine them into one vote.
             participation_score=.70*flow_score+.30*cvd_score
             components.append(("trade_participation",participation_score,.90))
-            factor_rows.append({"name":"Combined aggressor flow + round CVD","source":"Cross-exchange spot USD notional + Coinbase round CVD","score":round(participation_score,3),"detail":f"Cross-exchange notional buy {flow.get('buy_percent',0):.1f}% (${flow.get('buy_usd',0):,.0f}) / sell {flow.get('sell_percent',0):.1f}% (${flow.get('sell_usd',0):,.0f}) across {flow.get('venues_live',0)} venues; Coinbase round CVD {cvd:+.4f} BTC."})
+            factor_rows.append({"name":"Combined aggressor flow + round CVD","source":"Cross-exchange spot USD notional + Coinbase round CVD","score":round(participation_score,3),"detail":f"Composite spot pressure buy {flow.get('buy_percent',0):.1f}% / sell {flow.get('sell_percent',0):.1f}%; {one_minute_detail}; Coinbase round CVD {cvd:+.4f} BTC."})
         else:
             components.append(("round_cvd",cvd_score,.90))
             factor_rows.append({"name":"Current-round cumulative delta","source":"Coinbase trade prints · in-memory","score":round(cvd_score,3),"detail":f"Round CVD {cvd:+.4f} BTC; buy {flow.get('round_buy_volume',0):.4f} / sell {flow.get('round_sell_volume',0):.4f} BTC"})
     elif flow_score is not None:
         components.append(("aggressor_flow",flow_score,.90))
-        factor_rows.append({"name":"Aggressor trade flow","source":"Cross-exchange BTC spot trades · 15s/1m/3m","score":round(flow_score,3),"detail":f"Buy {flow.get('buy_percent',0):.1f}% / sell {flow.get('sell_percent',0):.1f}% across {flow.get('trades',0)} trades; 15s/1m/3m windows, {flow.get('venues_live',0)} venues live"})
+        factor_rows.append({"name":"Aggressor trade flow","source":"Cross-exchange BTC spot trades · 15s/1m/3m","score":round(flow_score,3),"detail":f"Composite pressure buy {flow.get('buy_percent',0):.1f}% / sell {flow.get('sell_percent',0):.1f}%; {one_minute_detail}; {flow.get('venues_live',0)} venues live"})
     avwap=flow.get("anchored_vwap")
     if avwap:
         ref=frames.get("1m",{}) if frames.get("1m",{}).get("ready") else frames.get("15m",{})
@@ -223,6 +335,8 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
     technical_score=sum(v*w for _,v,w in technical_components)/technical_total if technical_total else 0.0
     lean="UP" if score>.10 else "DOWN" if score<-.10 else "NEUTRAL"
     strength=round(clamp(50+abs(score)*43))
+    technical_lean="UP" if technical_score>.10 else "DOWN" if technical_score<-.10 else "NEUTRAL"
+    technical_strength=round(clamp(50+abs(technical_score)*43))
     ups=sum(w for _,v,w in components if v>.18); downs=sum(w for _,v,w in components if v<-.18)
     conflict=ups>0 and downs>0
     short_scores=[frames.get(tf,{}).get("score",0) for tf in ("1m","3m","5m","15m") if frames.get(tf,{}).get("ready")]
@@ -256,7 +370,7 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
     body_dirs=[1 if float(b.get("close",0))>float(b.get("open",0)) else -1 if float(b.get("close",0))<float(b.get("open",0)) else 0 for b in recent_1m]
     up_persistence=len(body_dirs)>=2 and body_dirs[-1]==1 and sum(1 for x in body_dirs if x==1)>=2
     down_persistence=len(body_dirs)>=2 and body_dirs[-1]==-1 and sum(1 for x in body_dirs if x==-1)>=2
-    fast_score=(fast_scores["1m"]*.35+fast_scores["3m"]*.30+fast_scores["5m"]*.35) if fast_ready else 0.0
+    fast_score=(fast_scores["1m"]*.50+fast_scores["3m"]*.30+fast_scores["5m"]*.20) if fast_ready else 0.0
     def momentum_ok(direction):
         # Momentum confirmation is intentionally sourced from fast charts only.
         for tf in ("1m","3m","5m"):
@@ -302,14 +416,16 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
     vol_regime="EXPANDING" if regimes.count("EXPANDING")>=2 else "COMPRESSED" if regimes.count("COMPRESSED")>=2 else "NORMAL / MIXED"
     reason=f"{direction.title()} multi-source lean from {len(components)} active evidence groups; fast timeframes drive the round while 1h supplies broader context."
     return {
-      "lean":lean,"strength":strength,"directional_score":round(score,4),"technical_directional_score":round(technical_score,4),"spot_flow_evidence":flow_evidence,"confirmed":confirmed,"confirmation_details":confirmation_details,
+      "lean":lean,"strength":strength,"technical_lean":technical_lean,"technical_strength":technical_strength,
+      "directional_score":round(score,4),"technical_directional_score":round(technical_score,4),"spot_flow_evidence":flow_evidence,"confirmed":confirmed,"confirmation_details":confirmation_details,
       "flip_risk":flip,"flip_risk_level":risk,"fast_timeframe_reversal_warning":fast_against,"fast_timeframe_score":round(fast_score,3),
       "flip_warning":("POSSIBLE BULLISH REVERSAL" if lean=="DOWN" else "POSSIBLE BEARISH REVERSAL" if lean=="UP" else "DIRECTION UNRESOLVED") if flip>=30 else "No strong opposing reversal evidence",
       "opposing_sources":opposing_pct,"conflict":conflict,"hourly_conflict":hourly_conflict,
       "timeframe_weights":{k:round(v,3) for k,v in active_tf.items()},
+      "regime_adaptation":{"method":"Deterministic category multipliers adapt evidence weighting to volatility and ADX; not learned from outcomes.","timeframes":regime_adaptation},
       "volatility_intelligence":{"regime":vol_regime,"timeframes":{t:{"atr_pct":frames[t].get("atr_pct"),"bb_width_pct":frames[t].get("bb_width_pct")} for t in frames if frames[t].get("ready")}},
       "sources_used":[x[0] for x in components],"supporting_evidence":factor_rows,
-      "spot_flow_weight_target":0.40,"spot_flow_evidence":flow_evidence,
+      "spot_flow_weight_target":0.30,"spot_flow_evidence":flow_evidence,
       "evidence_summary":{"up_weight":round(ups,3),"down_weight":round(downs,3),"active_weight":round(total,3),"active_groups":len(components)},
       "frames":frames,"flow":flow,"order_book":book,"exchanges":exchanges,"derivatives":derivatives,
       "reason":reason,
@@ -317,33 +433,50 @@ def build_state(frames, flow, book, exchanges, derivatives, previous=None, compl
     }
 
 
-def build_swing_levels(frames, spot):
-    """Return recent multi-timeframe swing support/resistance levels around live spot."""
+def build_swing_levels(frames, spot, price_action=None):
+    """Combine confirmed frame pivots with the shared completed-candle swing-zone reader."""
     levels_by_timeframe = {}
     supports = []
     resistances = []
+    pa_frames = (price_action or {}).get("timeframes") or {}
     for tf in ("1m", "3m", "5m", "15m"):
         structure = (frames.get(tf) or {}).get("structure") or {}
-        high = structure.get("swing_high")
-        low = structure.get("swing_low")
-        item = {"timeframe": tf, "event": structure.get("event", "NONE"),
-                "label": structure.get("label", "BUILDING"),
+        pa = pa_frames.get(tf) or {}
+        pa_res = pa.get("resistance") if pa.get("ready") else None
+        pa_sup = pa.get("support") if pa.get("ready") else None
+        high = pa_res.get("price") if pa_res else structure.get("swing_high")
+        low = pa_sup.get("price") if pa_sup else structure.get("swing_low")
+        item = {"timeframe": tf, "event": pa.get("event", structure.get("event", "NONE")),
+                "label": pa.get("status", structure.get("label", "BUILDING")),
                 "support": float(low) if low is not None else None,
-                "resistance": float(high) if high is not None else None}
+                "resistance": float(high) if high is not None else None,
+                "support_zone": pa_sup, "resistance_zone": pa_res,
+                "support_strength": pa_sup.get("strength") if pa_sup else None,
+                "resistance_strength": pa_res.get("strength") if pa_res else None}
         levels_by_timeframe[tf] = item
-        if spot and low is not None and float(low) <= float(spot):
-            supports.append({**item, "price": float(low), "distance": float(spot)-float(low)})
-        if spot and high is not None and float(high) >= float(spot):
-            resistances.append({**item, "price": float(high), "distance": float(high)-float(spot)})
-    supports.sort(key=lambda x: x["distance"])
-    resistances.sort(key=lambda x: x["distance"])
+        if spot and low is not None:
+            zone_low = float(pa_sup.get("low", low)) if pa_sup else float(low)
+            zone_high = float(pa_sup.get("high", low)) if pa_sup else float(low)
+            if zone_low <= float(spot):
+                supports.append({**item, "price": float(low),
+                    "distance": max(0.0, float(spot)-zone_high)})
+        if spot and high is not None:
+            zone_low = float(pa_res.get("low", high)) if pa_res else float(high)
+            zone_high = float(pa_res.get("high", high)) if pa_res else float(high)
+            if zone_high >= float(spot):
+                resistances.append({**item, "price": float(high),
+                    "distance": max(0.0, zone_low-float(spot))})
+    supports.sort(key=lambda x: (x["distance"], 0 if x["timeframe"] == "1m" else 1,
+                                -(x.get("support_strength") or 0)))
+    resistances.sort(key=lambda x: (x["distance"], 0 if x["timeframe"] == "1m" else 1,
+                                   -(x.get("resistance_strength") or 0)))
     return {
         "available": bool(supports or resistances),
         "levels_by_timeframe": levels_by_timeframe,
         "supports": supports[:4], "resistances": resistances[:4],
         "nearest_support": supports[0] if supports else None,
         "nearest_resistance": resistances[0] if resistances else None,
-        "note": "Recent confirmed swing pivots from 1m/3m/5m/15m candles; levels are zones of interest, not guaranteed barriers."
+        "note": "1m-led completed-candle zones with 3m/5m confirmation; provisional extremes are labeled and down-weighted."
     }
 
 
@@ -398,7 +531,8 @@ def build_market_path_forecast(frames, completed_frames=None, completed_1m_bars=
         impulse_scale = max(active_atr * 0.45, float(spot) * 0.00012)
         impulse_score = tanh(active_move / max(impulse_scale, 1e-9))
 
-    tf_weights = {"1m": 0.40, "3m": 0.35, "5m": 0.25}
+    # 1m is the primary live path driver; 3m and 5m confirm its move.
+    tf_weights = {"1m": 0.55, "3m": 0.27, "5m": 0.18}
     active = [(tf, blended_scores[tf], tf_weights[tf]) for tf in tf_weights if blended_scores[tf] is not None]
     active_weight = sum(x[2] for x in active)
     combined = sum(score * weight for _, score, weight in active) / max(active_weight, 1e-9) if active else 0.0
@@ -550,7 +684,7 @@ def build_market_path_forecast(frames, completed_frames=None, completed_1m_bars=
         "reason": "Path combines 1m/3m/5m chart structure, high-weight spot aggressor flow and fresh Kalshi contract repricing. Strong flow opposing the chart is surfaced as a reversal watch instead of being hidden by bearish continuation."
     }
 
-def build_kalshi_prediction(market, spot, frames, directional_score, technical_confirmation="WAIT", bars_by_tf=None, flow=None):
+def build_kalshi_prediction(market, spot, frames, directional_score, technical_confirmation="WAIT", bars_by_tf=None, flow=None, price_action=None, swing_frames=None):
     if not market or not market.get("available") or not spot:
         reason=market.get("reason","Waiting for the active Kalshi BTC 15-minute market and its published strike.") if market else "Waiting for Kalshi market discovery."
         return {"available":False,"side":"WAIT","confirmed_side":"WAIT","strength":0,"reason":reason}
@@ -563,7 +697,7 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     fast_items={tf:frame_evidence(frames.get(tf,{}),tf) for tf in ("1m","3m","5m")}
     fast_scores={tf:(item["score"] if item else None) for tf,item in fast_items.items()}
     fast_ready=all(fast_scores.get(tf) is not None for tf in ("1m","3m","5m"))
-    fast_weights={"1m":.35,"3m":.30,"5m":.35}
+    fast_weights={"1m":.50,"3m":.30,"5m":.20}
     active_fast=[tf for tf in fast_weights if fast_scores.get(tf) is not None]
     fast_score=sum(float(fast_scores[tf])*fast_weights[tf] for tf in active_fast)/sum(fast_weights[tf] for tf in active_fast) if active_fast else 0.0
     distance=spot-strike
@@ -571,7 +705,7 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
         gap_status="UPWARD MOMENTUM IS CLOSING THE GAP" if fast_score>.08 else "DOWNWARD MOMENTUM IS WIDENING THE GAP" if fast_score<-.08 else "GAP MOMENTUM IS NEUTRAL"
     else:
         gap_status="UPWARD MOMENTUM IS BUILDING THE CUSHION" if fast_score>.08 else "DOWNWARD MOMENTUM IS ERODING THE CUSHION" if fast_score<-.08 else "CUSHION MOMENTUM IS NEUTRAL"
-    horizons=(("1m",60,.20),("3m",180,.25),("5m",300,.30),("15m",900,.25))
+    horizons=(("1m",60,.35),("3m",180,.30),("5m",300,.20),("15m",900,.15))
     projections=[]
     for tf,period,weight in horizons:
         frame=frames.get(tf,{})
@@ -602,23 +736,31 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     trend=tanh(directional*2.2)
     fast_component=tanh(fast_score*2.0)
     elapsed=max(0.0,min(1.0,1.0-seconds/900.0))
-    # As settlement approaches, the actual strike cushion matters more than a broad trend.
-    # This prevents a persistent higher-timeframe/downtrend vote from overwhelming an
-    # increasingly difficult late-round path back through the strike.
-    distance_weight=.30+.04*elapsed
-    fast_weight=.15+.02*elapsed
+    # Keep the 1m-led chart family primary while retaining strike cushion,
+    # actual spot participation and fresh Kalshi pricing as distinct evidence.
+    # Fixed shares when all independent inputs are live: chart is primary,
+    # spot flow is substantial, Kalshi pricing is separate, and strike cushion
+    # remains a smaller settlement-context input.
+    distance_weight=.15
+    chart_weight=.45
     flow_evidence=_spot_flow_evidence(flow)
-    flow_weight=.35 if flow_evidence["available"] else 0.0
+    flow_weight=.30 if flow_evidence["available"] else 0.0
     quote_evidence=_kalshi_quote_evidence(market)
-    quote_weight=.15 if quote_evidence["available"] else 0.0
-    broad_weight=max(.05,1.0-distance_weight-fast_weight-flow_weight-quote_weight)
-    raw_weights=[distance_weight,fast_weight,flow_weight,quote_weight,broad_weight]
+    quote_weight=.10 if quote_evidence["available"] else 0.0
+    raw_weights=[distance_weight,chart_weight,flow_weight,quote_weight]
     weight_total=sum(raw_weights)
-    distance_weight,fast_weight,flow_weight,quote_weight,broad_weight=[w/weight_total for w in raw_weights]
+    if flow_evidence["available"] and quote_evidence["available"]:
+        # Preserve the explicitly designed shares exactly when all inputs exist.
+        distance_weight,chart_weight,flow_weight,quote_weight=.15,.45,.30,.10
+    else:
+        distance_weight,chart_weight,flow_weight,quote_weight=[w/weight_total for w in raw_weights]
+    fast_weight=round(chart_weight*.65,3)
+    broad_weight=round(chart_weight-fast_weight,3)
+    chart_component=fast_component*.65+trend*.35
     distance_score=tanh((distance/max(expected,1e-9))*.90)
     flow_component=flow_evidence["score"] if flow_evidence["available"] else 0.0
     quote_component=quote_evidence["score"] if quote_evidence["available"] else 0.0
-    combined=distance_weight*distance_score+fast_weight*fast_component+broad_weight*trend+flow_weight*flow_component+quote_weight*quote_component
+    combined=distance_weight*distance_score+chart_weight*chart_component+flow_weight*flow_component+quote_weight*quote_component
     # Explicit late-round feasibility adjustment: a side that requires crossing
     # farther than the remaining volatility budget is penalized, not blindly vetoed.
     distance_z=distance/max(expected,1e-9)
@@ -631,40 +773,96 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     projected_center=spot+expected*drift_factor
     expected_low=projected_center-expected
     expected_high=projected_center+expected
-    structure=frames.get("15m",{}).get("structure") or {}
-    swing_high=structure.get("swing_high");swing_low=structure.get("swing_low")
+    pa_15m=(price_action or {}).get("timeframes",{}).get("15m",{})
+    pa_15m_res=pa_15m.get("resistance") if pa_15m.get("ready") else None
+    pa_15m_sup=pa_15m.get("support") if pa_15m.get("ready") else None
+    swing_high=pa_15m_res.get("price") if pa_15m_res else None
+    swing_low=pa_15m_sup.get("price") if pa_15m_sup else None
     resistance=(float(swing_high)-spot) if swing_high is not None else None
     support=(spot-float(swing_low)) if swing_low is not None else None
     magnet=None;magnet_distance=None;structure_adjustment=1.0
     if resistance is not None and 0<=resistance<=expected*.45:
         magnet="NEAR RESISTANCE";magnet_distance=resistance
-        if combined>0: combined*=.82;structure_adjustment=.82
     elif support is not None and 0<=support<=expected*.45:
         magnet="NEAR SUPPORT";magnet_distance=support
-        if combined<0: combined*=.82;structure_adjustment=.82
-    swing_levels=build_swing_levels(frames,spot)
+    # Directional location penalties are applied once below using the
+    # strength-weighted 1m-led zone, avoiding a second overlapping 15m penalty.
+    swing_levels=build_swing_levels(swing_frames if swing_frames is not None else frames,spot,price_action)
     nearest_resistance=swing_levels.get("nearest_resistance")
     nearest_support=swing_levels.get("nearest_support")
     swing_adjustment=0.0
-    # Nearby overhead resistance tempers ABOVE; nearby support tempers BELOW.
-    # Keep this modest because swing structure already contributes to the technical score.
-    if nearest_resistance and nearest_resistance["distance"] <= expected*.30 and combined>0:
-        swing_adjustment=-0.045
-    elif nearest_support and nearest_support["distance"] <= expected*.30 and combined<0:
-        swing_adjustment=0.045
+    # Respect nearby confirmed swing levels as real location constraints.
+    # A bullish score approaching overhead supply is discounted more strongly;
+    # support applies the symmetric adjustment to bearish calls. This remains
+    # inside the existing settlement score (not a new independent evidence vote).
+    resistance_distance = nearest_resistance.get("distance") if nearest_resistance else None
+    support_distance = nearest_support.get("distance") if nearest_support else None
+    obstacle_context = {"status": "CLEAR", "blocking_side": None, "strength": 0.0,
+                         "distance": None, "zone": None}
+    if combined > 0 and resistance_distance is not None:
+        obstacle = nearest_resistance or {}
+        strength = float(obstacle.get("resistance_strength") or
+                         (obstacle.get("resistance_zone") or {}).get("strength") or 0.20)
+        resistance_active = (obstacle.get("resistance_zone") or {}).get("status") != "BREAKOUT ACCEPTED / RETEST HELD"
+        if resistance_active and resistance_distance <= expected * 0.30:
+            swing_adjustment = -min(0.18, 0.045 + 0.135*strength)
+        elif resistance_active and resistance_distance <= expected * 0.60:
+            swing_adjustment = -min(0.12, 0.025 + 0.095*strength)
+        elif resistance_active and resistance_distance <= expected:
+            swing_adjustment = -min(0.06, 0.01 + 0.05*strength)
+        if resistance_active and resistance_distance <= expected*.60:
+            obstacle_context = {"status": "RESISTANCE BLOCKING UPSIDE", "blocking_side": "ABOVE",
+                "strength": round(strength,3), "distance": round(resistance_distance,2),
+                "zone": obstacle.get("resistance_zone"), "timeframe": obstacle.get("timeframe")}
+    elif combined < 0 and support_distance is not None:
+        obstacle = nearest_support or {}
+        strength = float(obstacle.get("support_strength") or
+                         (obstacle.get("support_zone") or {}).get("strength") or 0.20)
+        support_active = (obstacle.get("support_zone") or {}).get("status") != "BREAKOUT ACCEPTED / RETEST HELD"
+        if support_active and support_distance <= expected * 0.30:
+            swing_adjustment = min(0.18, 0.045 + 0.135*strength)
+        elif support_active and support_distance <= expected * 0.60:
+            swing_adjustment = min(0.12, 0.025 + 0.095*strength)
+        elif support_active and support_distance <= expected:
+            swing_adjustment = min(0.06, 0.01 + 0.05*strength)
+        if support_active and support_distance <= expected*.60:
+            obstacle_context = {"status": "SUPPORT HOLDING DOWNSIDE", "blocking_side": "BELOW",
+                "strength": round(strength,3), "distance": round(support_distance,2),
+                "zone": obstacle.get("support_zone"), "timeframe": obstacle.get("timeframe")}
     combined=max(-1.0,min(1.0,combined+swing_adjustment))
     hourly_item=frame_evidence(frames.get("1h",{}),"1h")
     hourly_score=hourly_item["score"] if hourly_item else 0.0
     hourly_side="UP" if hourly_score>.10 else "DOWN" if hourly_score<-.10 else "MIXED"
     side="ABOVE" if combined>=.12 else "BELOW" if combined<=-.12 else "NEUTRAL"
-    strength=round(clamp(50+abs(combined)*48))
+    # A directional call must have at least one actual directional evidence
+    # family behind it. Strike distance alone can describe position, but cannot
+    # manufacture an UP/DOWN signal when chart, spot participation and Kalshi
+    # repricing provide no support for that side.
+    directional_support = {
+        "chart": chart_component,
+        "spot_flow": flow_component if flow_evidence["available"] else None,
+        "kalshi": quote_component if quote_evidence["available"] else None,
+    }
+    support_threshold = 0.10
+    supporting_sources = [
+        name for name, value in directional_support.items()
+        if value is not None and value * (1 if side == "ABOVE" else -1) >= support_threshold
+    ] if side in ("ABOVE", "BELOW") else []
+    opposing_sources = [
+        name for name, value in directional_support.items()
+        if value is not None and value * (1 if side == "ABOVE" else -1) <= -support_threshold
+    ] if side in ("ABOVE", "BELOW") else []
+    unsupported_direction = side in ("ABOVE", "BELOW") and not supporting_sources
+    if unsupported_direction:
+        side = "NEUTRAL"
+    strength=round(clamp(50+abs(combined)*48)) if not unsupported_direction else 50
     ready_frames=sum(1 for f in frames.values() if f.get("ready"))
-    confirmed="ABOVE" if combined>=.34 and ready_frames>=2 and technical_confirmation=="UP" else "BELOW" if combined<=-.34 and ready_frames>=2 and technical_confirmation=="DOWN" else "WAIT"
+    confirmed="ABOVE" if side=="ABOVE" and combined>=.34 and ready_frames>=2 and technical_confirmation=="UP" else "BELOW" if side=="BELOW" and combined<=-.34 and ready_frames>=2 and technical_confirmation=="DOWN" else "WAIT"
     coverage=round(100*sum(1 for tf in ("1m","3m","5m","15m","1h") if frames.get(tf,{}).get("ready"))/5)
     confidence_breakdown=[
       {"name":"Strike distance / cushion","score":round(distance_score,3),"weight":round(distance_weight,3),"detail":f"{abs(distance):,.2f} {'above' if distance>=0 else 'below'} target; {distance/max(expected,1e-9):+.2f} expected moves"},
-      {"name":"1m / 3m / 5m strike-aware momentum","score":round(fast_component,3),"weight":round(fast_weight,3),"detail":gap_status},
-      {"name":"Broader technical evidence","score":round(trend,3),"weight":round(broad_weight,3),"detail":f"Multi-timeframe chart score {directional:+.3f}"},
+      {"name":"Chart family · 1m-led fast momentum","score":round(fast_component,3),"weight":round(fast_weight,3),"detail":gap_status},
+      {"name":"Chart family · multi-timeframe trend","score":round(trend,3),"weight":round(broad_weight,3),"detail":f"Multi-timeframe chart score {directional:+.3f}"},
       {"name":"Live spot buyer / seller pressure","score":round(flow_component,3),"weight":round(flow_weight,3),"detail":("Buyer/seller pressure adjusted for price response and prior-round carryover." if flow_evidence["available"] else "Spot flow unavailable; excluded.")},
       {"name":"Live Kalshi contract repricing","score":round(quote_component,3),"weight":round(quote_weight,3),"detail":(f"UP {quote_evidence.get('up_mid',0)*100:.1f}¢ vs DOWN {quote_evidence.get('down_mid',0)*100:.1f}¢; fresh quote consensus." if quote_evidence["available"] else "Fresh paired Kalshi quotes unavailable; excluded.")},
       {"name":"1h background context","score":round(hourly_score,3),"weight":0.0,"detail":f"{hourly_side}; context only, not a veto"}
@@ -672,16 +870,25 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     return {
       "available":True,"side":side,"confirmed_side":confirmed,"strength":strength,
       "evidence_score":round(combined,3),"technical_evidence_score":round(directional,3),
+      "directional_evidence_gate":{"passed":not unsupported_direction,"supporting_sources":supporting_sources,
+        "opposing_sources":opposing_sources,"reason":"At least one directional chart/spot/Kalshi family supports this side." if not unsupported_direction else "No directional evidence family supports this side; strike distance alone cannot create a call."},
+      "swing_level_adjustment":{"score_adjustment":round(swing_adjustment,3),
+        "nearest_resistance_distance":round(resistance_distance,2) if resistance_distance is not None else None,
+        "nearest_support_distance":round(support_distance,2) if support_distance is not None else None,
+        "note":"Strength-weighted 1m-led swing zones temper calls approaching nearby obstacles."},
+      "obstacle_context":obstacle_context,
       "spot_flow_evidence":flow_evidence,"spot_flow_weight":round(flow_weight,3),
       "kalshi_quote_evidence":quote_evidence,"kalshi_quote_weight":round(quote_weight,3),
       "distance_component":round(distance_score,3),"distance_weight":round(distance_weight,3),
-      "technical_weight":round(broad_weight,3),"fast_technical_component":round(fast_component,3),
+      "technical_weight":round(broad_weight,3),"chart_family_weight":round(chart_weight,3),
+      "fast_technical_component":round(fast_component,3),
       "fast_technical_weight":round(fast_weight,3),
       "fast_timeframe_scores":{tf:round(v,3) if v is not None else None for tf,v in fast_scores.items()},
       "spot_price":round(spot,2),"strike_price":strike,"distance_to_strike":round(distance,2),
       "expected_remaining_move":round(expected,2),"expected_move_low":round(expected_low,2),"expected_move_high":round(expected_high,2),
-      "expected_move_method":"Adaptive 1m/3m/5m/15m ATR + sample-weighted live round volatility + volatility-regime and fast-momentum adjustment",
+      "expected_move_method":"1m-led ATR projection (35% 1m / 30% 3m / 20% 5m / 15% 15m) + sample-weighted live round volatility + volatility-regime and fast-momentum adjustment",
       "expected_move_components":{tf:round(value,2) for value,_,tf in projections},
+       "expected_move_atr_weights":{tf:weight for tf,_,weight in horizons},
       "round_realized_projection":round(round_projection,2) if round_projection is not None else None,
       "realized_volatility_weight":round(realized_weight,2),"adaptive_move_multiplier":round(adaptive_multiplier,3),
       "volatility_regime_counts":{"expanding":expanding,"compressed":compressed},
@@ -699,7 +906,7 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
       "data_coverage":{"ready_timeframes":ready_frames,"total_timeframes":5,"coverage_index":coverage,"fast_pair_ready":fast_ready},
       "reason":f"Projected remaining zone {expected_low:,.2f}–{expected_high:,.2f}; spot is {abs(distance):,.2f} {'above' if distance>=0 else 'below'} target ({distance/max(expected,1e-9):+.2f} expected moves). 1m/5m: {gap_status.lower()}.",
       "benchmark_note":"Exchange spot is a proxy. Official Kalshi settlement uses CF Benchmarks BRTI opening and closing 60-second averages; live benchmark averages are not yet connected to this calculation.",
-      "score_note":"Strength and component scores are evidence indices, not calibrated win probabilities. The projected zone is a volatility-based estimate, not a guaranteed boundary."
+      "score_note":"Strength and component scores are evidence indices, not calibrated win probabilities. Fast momentum and broader technical trend are one 1m-led chart family, not independent votes. The projected zone is a volatility-based estimate, not a guaranteed boundary."
     }
 
 
@@ -727,7 +934,7 @@ def build_strike_technical_lean(market, spot, prediction, flow=None, book=None):
     available_fast = [(tf, fast_scores.get(tf)) for tf in ("1m", "3m", "5m") if fast_scores.get(tf) is not None]
     if available_fast:
         if len(available_fast) >= 2:
-            weights = {"1m": 0.35, "3m": 0.30, "5m": 0.35}
+            weights = {"1m": 0.50, "3m": 0.30, "5m": 0.20}
             fast_raw = sum(float(value) * weights[tf] for tf, value in available_fast) / sum(weights[tf] for tf, _ in available_fast)
         else:
             fast_raw = float(available_fast[0][1])

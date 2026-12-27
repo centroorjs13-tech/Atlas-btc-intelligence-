@@ -65,6 +65,68 @@ def _supertrend(rows, period=10, multiplier=3.0):
             "score": float(direction), "value": round(trend, 2) if trend is not None else None}
 
 
+def _rsi(values, period=14):
+    if len(values) <= period:
+        return 50.0
+    changes = [values[i] - values[i - 1] for i in range(1, len(values))]
+    gain = sum(max(x, 0.0) for x in changes[:period]) / period
+    loss = sum(max(-x, 0.0) for x in changes[:period]) / period
+    for change in changes[period:]:
+        gain = (gain * (period - 1) + max(change, 0.0)) / period
+        loss = (loss * (period - 1) + max(-change, 0.0)) / period
+    if loss <= 1e-12:
+        return 100.0 if gain > 1e-12 else 50.0
+    return 100.0 - 100.0 / (1.0 + gain / loss)
+
+
+def _stoch_rsi(closes, rsi_period=14, stoch_period=14):
+    if len(closes) < rsi_period + stoch_period + 3:
+        return {"available": False, "k": None, "d": None, "state": "WARMING"}
+    values = [_rsi(closes[:i + 1], rsi_period)
+              for i in range(rsi_period, len(closes))]
+    raw = []
+    for i in range(stoch_period - 1, len(values)):
+        window = values[i - stoch_period + 1:i + 1]
+        low, high = min(window), max(window)
+        raw.append(50.0 if high - low <= 1e-12 else (values[i] - low) / (high - low) * 100.0)
+    if len(raw) < 3:
+        return {"available": False, "k": None, "d": None, "state": "WARMING"}
+    k_values = [sum(raw[max(0, i - 2):i + 1]) / len(raw[max(0, i - 2):i + 1])
+                for i in range(len(raw))]
+    d_values = [sum(k_values[max(0, i - 2):i + 1]) / len(k_values[max(0, i - 2):i + 1])
+                for i in range(len(k_values))]
+    k, d = k_values[-1], d_values[-1]
+    state = "OVERBOUGHT" if k >= 80 else "OVERSOLD" if k <= 20 else "MID-RANGE"
+    return {"available": True, "k": round(k, 2), "d": round(d, 2),
+            "state": state, "cross": "BULLISH" if k > d else "BEARISH" if k < d else "FLAT"}
+
+
+def _keltner_and_squeeze(rows, period=20, multiplier=2.0):
+    if len(rows) < period + 2:
+        return {"available": False, "squeeze": None, "state": "WARMING"}
+    closes = [_num(row.get("close")) for row in rows]
+    middle = _ema(closes, period)[-1]
+    atr_values = _atr(rows, period)
+    atr = atr_values[-1] if atr_values else 0.0
+    upper, lower = middle + multiplier * atr, middle - multiplier * atr
+    sample = closes[-period:]
+    mean = sum(sample) / period
+    variance = sum((value - mean) ** 2 for value in sample) / period
+    deviation = variance ** 0.5
+    bb_upper, bb_lower = mean + 2 * deviation, mean - 2 * deviation
+    bb_width = max(0.0, bb_upper - bb_lower)
+    kc_width = max(0.0, upper - lower)
+    squeeze = bb_upper < upper and bb_lower > lower
+    return {
+        "available": True, "upper": round(upper, 2), "middle": round(middle, 2),
+        "lower": round(lower, 2), "atr": round(atr, 2),
+        "bb_width_pct": round(bb_width / max(mean, 1e-12) * 100, 4),
+        "keltner_width_pct": round(kc_width / max(middle, 1e-12) * 100, 4),
+        "squeeze": squeeze, "state": "SQUEEZE ON" if squeeze else "SQUEEZE OFF",
+        "note": "Bollinger Bands inside Keltner Channels indicates compression; release direction is not predicted by the squeeze alone.",
+    }
+
+
 def _cci(rows, period=20):
     if len(rows) < period:
         return None
@@ -155,6 +217,8 @@ def calculate_advanced(rows):
     z_score = 1.0 if closes[-1] > zline[-1] else -1.0 if closes[-1] < zline[-1] else 0.0
     z_momentum = (zline[-1] - zline[-4]) / max(abs(closes[-1]) * .0001, 1e-9) if len(zline) >= 4 else 0.0
     cci = _cci(rows)
+    stoch_rsi = _stoch_rsi(closes)
+    keltner = _keltner_and_squeeze(rows)
     obv = _obv(rows)
     supertrend = _supertrend(rows)
     psar = _parabolic_sar(rows)
@@ -200,6 +264,11 @@ def calculate_advanced(rows):
         "supertrend": supertrend,
         "zlema": {"value": round(zline[-1], 2), "direction": "UP" if z_score > 0 else "DOWN" if z_score < 0 else "FLAT", "score": z_score, "momentum": round(z_momentum, 4)},
         "cci": round(cci, 2) if cci is not None else None,
+        "stochastic_rsi": stoch_rsi,
+        "keltner": keltner,
+        "squeeze": {"available": keltner.get("available", False),
+                    "on": keltner.get("squeeze"), "state": keltner.get("state", "WARMING"),
+                    "note": keltner.get("note")},
         "obv": obv,
         "bollinger": {"upper": None, "middle": None, "lower": None, "note": "Uses Bollinger values from the primary chart indicator calculation."},
         "parabolic_sar": psar,

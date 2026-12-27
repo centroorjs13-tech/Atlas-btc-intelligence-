@@ -10,7 +10,8 @@ The dashboard is organized as six cooperating intelligence departments. Each dep
 
 - Reads 1m, 3m, 5m, 15m and 1h OHLCV frames.
 - 1m is the immediate trigger, 3m is the confirmation layer, 5m is context, 15m describes the active round and 1h is broader context.
-- Calculates EMA structure, VWAP, RSI, MACD, ROC, ATR, ADX/DMI, Bollinger regime, candle patterns, divergence, volume ratio and swing/liquidity structure.
+- Calculates EMA 9/21/50/200 structure, Zero-Lag EMA, Supertrend, VWAP, RSI, Stochastic RSI, MACD, CCI, ROC, ATR, ADX/DMI, Bollinger Bands, Keltner Channels/squeeze, OBV, Parabolic SAR, Fibonacci context, candle patterns, divergence, volume ratio and swing/liquidity structure.
+- Applies deterministic regime-adaptive evidence-family multipliers: trend, momentum, volume, structure and exhaustion weights respond to volatility regime and ADX. This is rule-based adaptation, not learned performance or calibrated probability.
 - Tracks support/resistance, break of structure, equal-high/equal-low pools and failed breaks.
 
 ## 2. Kalshi Strike Intelligence
