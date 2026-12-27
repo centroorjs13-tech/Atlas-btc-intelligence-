@@ -208,21 +208,46 @@ def _enforce_displayed_side_support(result, memory, now, current_support):
     opposing = [name for name, value in current_support.items()
                 if value is not None and value * sign <= -0.10]
     if not supporting:
-        memory.update({"side": "WAIT", "candidate": None, "samples": 0,
-                       "last_sample": float(now)})
-        result.update({
-            "side": "NEUTRAL", "confirmed_side": "WAIT",
-            "stability_status": "WAITING FOR SUPPORT",
-            "reversal_watch": bool(opposing),
-            "reversal_warning": "NO SUPPORTING DIRECTIONAL EVIDENCE",
-            "confidence_index": 50, "candidate_side": None, "candidate_samples": 0,
-            "directional_evidence_gate": {
-                "passed": False, "supporting_sources": [],
-                "opposing_sources": opposing,
-                "reason": "The final displayed side has no current directional support."
-            },
-            "reassessment_reason": "Final displayed side cleared: current evidence does not support it."
-        })
+        # Do not let the persistence filter keep an unsupported old bias on screen.
+        # If two independent live families now support the opposite direction,
+        # promote that direction immediately instead of waiting for more samples.
+        opposite = "BELOW" if side == "ABOVE" else "ABOVE"
+        opposite_sign = -sign
+        opposite_support = [name for name, value in current_support.items()
+                            if value is not None and value * opposite_sign >= 0.10]
+        independent_opposite = len(opposite_support) >= 2
+        if independent_opposite:
+            memory.update({"side": opposite, "candidate": None, "samples": 0,
+                           "last_sample": float(now)})
+            result.update({
+                "side": opposite, "raw_side": opposite, "confirmed_side": opposite,
+                "stability_status": "REVERSAL CONFIRMED · PRIOR BIAS UNSUPPORTED",
+                "reversal_watch": False, "reversal_warning": "PRIOR DIRECTION LOST SUPPORT",
+                "confidence_index": max(50, int(result.get("confidence_index") or 50)),
+                "candidate_side": None, "candidate_samples": 0,
+                "directional_evidence_gate": {
+                    "passed": True, "supporting_sources": opposite_support,
+                    "opposing_sources": [],
+                    "reason": "The previous direction had no current support; at least two independent live evidence families support the replacement direction."
+                },
+                "reassessment_reason": "Unsupported prior direction released; independent live evidence now supports the opposite settlement direction."
+            })
+        else:
+            memory.update({"side": "WAIT", "candidate": None, "samples": 0,
+                           "last_sample": float(now)})
+            result.update({
+                "side": "NEUTRAL", "confirmed_side": "WAIT",
+                "stability_status": "WAITING FOR SUPPORT",
+                "reversal_watch": bool(opposing),
+                "reversal_warning": "NO SUPPORTING DIRECTIONAL EVIDENCE",
+                "confidence_index": 50, "candidate_side": None, "candidate_samples": 0,
+                "directional_evidence_gate": {
+                    "passed": False, "supporting_sources": [],
+                    "opposing_sources": opposing,
+                    "reason": "The final displayed side has no current directional support; the model will wait rather than preserve an unsupported bias."
+                },
+                "reassessment_reason": "Final displayed side cleared: current evidence does not support it."
+            })
     else:
         result["directional_evidence_gate"] = {
             "passed": True, "supporting_sources": supporting,
