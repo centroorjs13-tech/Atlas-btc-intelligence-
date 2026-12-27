@@ -853,9 +853,40 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
         if value is not None and value * (1 if side == "ABOVE" else -1) <= -support_threshold
     ] if side in ("ABOVE", "BELOW") else []
     unsupported_direction = side in ("ABOVE", "BELOW") and not supporting_sources
+
+    # Late-round settlement reality check: fresh Kalshi pricing is the direct
+    # market estimate of the binary outcome, not just another small vote.
+    # Keep early momentum separate from the settlement-side decision.
+    settlement_feasibility_override = None
+    quote_up = quote_evidence.get("up_mid") if quote_evidence.get("available") else None
+    quote_down = quote_evidence.get("down_mid") if quote_evidence.get("available") else None
+    meaningful_gap = abs(distance) >= max(10.0, expected * 0.12)
+    if seconds <= 360 and meaningful_gap and quote_up is not None and quote_down is not None:
+        if distance < 0 and quote_up <= 0.12:
+            side = "BELOW"
+            unsupported_direction = False
+            settlement_feasibility_override = {
+                "active": True, "side": "BELOW",
+                "reason": (f"Spot is {abs(distance):,.2f} below strike with {seconds}s remaining; "
+                           f"fresh Kalshi UP midpoint is only {quote_up*100:.1f}¢. "
+                           "Late settlement pricing and strike position override bullish momentum for the settlement call."),
+                "kalshi_up_mid": round(quote_up, 4), "kalshi_down_mid": round(quote_down, 4),
+            }
+        elif distance > 0 and quote_down <= 0.12:
+            side = "ABOVE"
+            unsupported_direction = False
+            settlement_feasibility_override = {
+                "active": True, "side": "ABOVE",
+                "reason": (f"Spot is {abs(distance):,.2f} above strike with {seconds}s remaining; "
+                           f"fresh Kalshi DOWN midpoint is only {quote_down*100:.1f}¢. "
+                           "Late settlement pricing and strike position override bearish momentum for the settlement call."),
+                "kalshi_up_mid": round(quote_up, 4), "kalshi_down_mid": round(quote_down, 4),
+            }
     if unsupported_direction:
         side = "NEUTRAL"
     strength=round(clamp(50+abs(combined)*48)) if not unsupported_direction else 50
+    if settlement_feasibility_override:
+        strength = max(55, min(88, strength))
     ready_frames=sum(1 for f in frames.values() if f.get("ready"))
     confirmed="ABOVE" if side=="ABOVE" and combined>=.34 and ready_frames>=2 and technical_confirmation=="UP" else "BELOW" if side=="BELOW" and combined<=-.34 and ready_frames>=2 and technical_confirmation=="DOWN" else "WAIT"
     coverage=round(100*sum(1 for tf in ("1m","3m","5m","15m","1h") if frames.get(tf,{}).get("ready"))/5)
@@ -869,6 +900,7 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     ]
     return {
       "available":True,"side":side,"confirmed_side":confirmed,"strength":strength,
+      "settlement_feasibility_override":settlement_feasibility_override or {"active":False,"side":None,"reason":None},
       "evidence_score":round(combined,3),"technical_evidence_score":round(directional,3),
       "directional_evidence_gate":{"passed":not unsupported_direction,"supporting_sources":supporting_sources,
         "opposing_sources":opposing_sources,"reason":"At least one directional chart/spot/Kalshi family supports this side." if not unsupported_direction else "No directional evidence family supports this side; strike distance alone cannot create a call."},
