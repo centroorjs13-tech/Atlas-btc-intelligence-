@@ -647,14 +647,14 @@ def snapshot():
    "completed_candles":len(completed_rows[tf]),
    "updated_at":now_ts,
    "reason":None if condition_status=="LIVE" else health.get("reason") or advanced.get("reason") or "Waiting for enough completed candles.",
-   "rsi":{"value":frame.get("rsi"),"state":"OVERBOUGHT" if frame.get("rsi") is not None and frame["rsi"]>=70 else "OVERSOLD" if frame.get("rsi") is not None and frame["rsi"]<=30 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
-   "stochastic_rsi":advanced.get("stochastic_rsi") or {"available":False,"state":condition_status},
-   "cci":{"value":advanced.get("cci"),"state":"OVERBOUGHT" if advanced.get("cci") is not None and advanced["cci"]>=100 else "OVERSOLD" if advanced.get("cci") is not None and advanced["cci"]<=-100 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
-   "williams_r":advanced.get("williams_r") or {"value":None,"state":condition_status},
-   "macd":advanced.get("macd") or {"momentum":condition_status,"cross":"NONE"},
-   "bollinger":advanced.get("bollinger") or {"location":condition_status},
-   "adx":{"value":frame.get("adx"),"plus_di":frame.get("plus_di"),"minus_di":frame.get("minus_di"),"trend_strength":frame.get("trend_strength") if condition_status=="LIVE" else condition_status},
-   "exhaustion":advanced.get("exhaustion") or {"status":condition_status}
+   "rsi":{"value":frame.get("rsi") if condition_status=="LIVE" else None,"state":"OVERBOUGHT" if condition_status=="LIVE" and frame.get("rsi") is not None and frame["rsi"]>=70 else "OVERSOLD" if condition_status=="LIVE" and frame.get("rsi") is not None and frame["rsi"]<=30 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
+   "stochastic_rsi":advanced.get("stochastic_rsi") if condition_status=="LIVE" else {"available":False,"state":condition_status},
+   "cci":{"value":advanced.get("cci") if condition_status=="LIVE" else None,"state":"OVERBOUGHT" if condition_status=="LIVE" and advanced.get("cci") is not None and advanced["cci"]>=100 else "OVERSOLD" if condition_status=="LIVE" and advanced.get("cci") is not None and advanced["cci"]<=-100 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
+   "williams_r":advanced.get("williams_r") if condition_status=="LIVE" else {"value":None,"state":condition_status},
+   "macd":advanced.get("macd") if condition_status=="LIVE" else {"momentum":condition_status,"cross":"NONE"},
+   "bollinger":advanced.get("bollinger") if condition_status=="LIVE" else {"location":condition_status},
+   "adx":{"value":frame.get("adx") if condition_status=="LIVE" else None,"plus_di":frame.get("plus_di") if condition_status=="LIVE" else None,"minus_di":frame.get("minus_di") if condition_status=="LIVE" else None,"trend_strength":frame.get("trend_strength") if condition_status=="LIVE" else condition_status},
+   "exhaustion":advanced.get("exhaustion") if condition_status=="LIVE" else {"status":condition_status}
   }
  state["indicator_conditions"]=indicator_conditions
  state["kalshi_market"]=KALSHI.copy()
