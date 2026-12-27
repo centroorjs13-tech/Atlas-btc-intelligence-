@@ -19,6 +19,13 @@ function Candles({bars=[],indicators={},strike=null,support=null,resistance=null
  </svg>;
 }
 function Risk({title,score,status,warning,kind="risk"}){const n=score==null?null:Math.max(0,Math.min(100,Number(score)));return <div className="risk-card"><div className="risk-head"><span>{title}</span><b className={n==null?"muted":n>=65?"negative":n>=35?"gold":"positive"}>{n==null?"NOT AVAILABLE":n+"/100"}</b></div><div className="risk-track"><i className={n==null?"":n>=65?"hot":n>=35?"warm":""} style={{width:(n??0)+"%"}}/></div><div className="risk-foot"><b>{status||"WAITING"}</b><span>{warning||"No separate risk reading supplied by engine."}</span></div></div>}
+function EvidenceAudit({title,items=[],side="WAIT",empty="No evidence has been supplied yet."}){
+ const target=side==="ABOVE"?1:side==="BELOW"?-1:0;
+ const rows=(items||[]).filter(Boolean).map((item,i)=>({...item,_key:item.name||item.source||i,_score:item.score==null?null:Number(item.score)}));
+ const bucket=row=>row._score==null?"unavailable":target===0||Math.abs(row._score)<.08?"neutral":row._score*target>0?"support":"conflict";
+ const groups=[["SUPPORTING EVIDENCE","support","positive"],["CONFLICTING EVIDENCE","conflict","negative"],["NEUTRAL / CONTEXT","neutral","gold"],["UNAVAILABLE / WARMING","unavailable","muted"]];
+ return <div className="evidence-audit"><div className="evidence-title">{title} · {rows.length} FACTORS REVIEWED</div><div className="evidence-audit-grid">{groups.map(([label,key,cls])=>{const matches=rows.filter(row=>bucket(row)===key);return <section className="evidence-audit-group" key={key}><div className={"evidence-audit-heading "+cls}>{label}<b>{matches.length}</b></div>{matches.length?matches.map((row,i)=><div className="decision-evidence" key={row._key+"-"+i}><b>{row.name||row.source||"Evidence factor"}</b><span>{row.detail||row.reason||row.note||"No additional detail supplied."}</span><em>{row._score==null?(row.status||"Not available"):"Score "+(row._score>0?"+":"")+row._score.toFixed(3)+(row.weight!=null?" · "+Math.round(Number(row.weight)*100)+"% weight":"")+(row.source&&row.source!=="MULTI-TF INDICATORS"?" · "+row.source:"")}</em></div>):<div className="evidence-audit-empty">No {key==="support"?"supporting":key==="conflict"?"conflicting":key==="neutral"?"neutral":"unavailable"} factors in this group right now.</div>}</section>})}</div></div>;
+}
 export default function AtlasPage(){
  const [state,setState]=useState(null),[status,setStatus]=useState("CONNECTING"),[tf,setTf]=useState("1m"),[error,setError]=useState("");
  const socket=useRef(null),retry=useRef(null),delay=useRef(1000),disposed=useRef(false);
@@ -42,7 +49,7 @@ export default function AtlasPage(){
  const strikeEvidence=Array.isArray(strikeLean.evidence)?strikeLean.evidence:Array.isArray(strikeLean.components)?strikeLean.components:[];
  const tech=frames["15m"]||{},techReady=Boolean(tech.ready),structure=typeof tech.structure==="object"?tech.structure.label:tech.structure,techAdvanced=tech.advanced||{};
  const vwapGap=tech.close!=null&&tech.vwap!=null?Number(tech.close)-Number(tech.vwap):null;
- const evidence=Array.isArray(state?.supporting_evidence)?state.supporting_evidence.slice().sort((a,b)=>Math.abs(Number(b.score)||0)-Math.abs(Number(a.score)||0)).slice(0,8):[];
+ const evidence=Array.isArray(state?.supporting_evidence)?state.supporting_evidence.slice().sort((a,b)=>Math.abs(Number(b.score)||0)-Math.abs(Number(a.score)||0)):[];
  const signalIntel=state?.signal_intelligence||{},reversalIntel=signalIntel.reversal_pressure||{},calibration=signalIntel.calibration||{};
  const indicatorConditions=state?.indicator_conditions||{};
  return <main className="atlas-shell">
@@ -90,9 +97,8 @@ export default function AtlasPage(){
        <div className="conviction-summary"><small>INDEPENDENT EVIDENCE CONVICTION</small><b>{conviction.available?conviction.score+"/100 · "+conviction.label:"WAITING FOR INDEPENDENT EVIDENCE"}</b><span>{conviction.available?(conviction.supporting_inputs??0)+" supporting · "+(conviction.opposing_inputs??0)+" opposing · "+(conviction.evidence_coverage_pct??0)+"% family coverage":"No independent evidence families are ready."}</span><em>Evidence alignment, not settlement probability.</em></div>
        <div className="conviction-families">{(conviction.evidence||[]).map(item=><div key={item.name}><span>{item.name}</span><b className={item.aligned?"positive":item.opposing?"negative":""}>{val(item.score,2)} · {item.aligned?"SUPPORT":item.opposing?"OPPOSES":"NEUTRAL"}</b></div>)}</div>
       </div>
-      <div className="evidence-block"><div className="evidence-title">WHY THIS PREDICTION</div>
-       {settlementEvidence.length?settlementEvidence.slice(0,6).map((e,i)=><div className="decision-evidence" key={e.name||i}><b>{e.name||e.source||"Model evidence"}</b><span>{e.detail||e.reason||"Evidence supplied by settlement model."}</span><em>{e.impact||e.score_label||(e.score!=null?"Score "+e.score+(e.weight!=null?" · "+Math.round(Number(e.weight)*100)+"% weight":""):"")}</em></div>):<div className="decision-evidence"><b>Model explanation</b><span>{pred.reason||pred.benchmark_note||"Detailed per-factor settlement evidence is not exposed by the current engine feed."}</span></div>}
-      </div>
+      <EvidenceAudit title="SETTLEMENT CALL · LIVE MODEL FACTORS" items={[...settlementEvidence,...(consensus.families||[]).map(x=>({...x,name:"Cross-check · "+x.name,detail:x.detail+" Sources: "+(x.sources||[]).join(", ")}))]} side={side} empty="Settlement evidence is warming up."/>
+      <EvidenceAudit title="FULL TECHNICAL FACTOR READOUT · ALL READY TIMEFRAMES" items={evidence} side={side} empty="No technical factor rows are currently available."/>
      </article>
      <article className="panel decision-risk">
       <div className="decision-kicker"><span>SETTLEMENT REVERSAL RISK</span><span className="decision-pill">SAME MODEL</span></div>
@@ -106,9 +112,7 @@ export default function AtlasPage(){
       <div className="decision-kicker"><span>02 · KALSHI STRIKE TECHNICAL LEAN</span><span className="decision-pill">STRIKE-RELATIVE</span></div>
       <div className="decision-verdict"><strong className={strikeLean.side==="ABOVE"?"positive":strikeLean.side==="BELOW"?"negative":""}>{strikeLean.available?strikeLean.side||"WAIT":"WAIT"}</strong><div><b>{strikeLean.available?"Strength "+(strikeLean.strength??"—")+"/100":"MODEL WAITING"}</b><small>Short-term technical direction relative to this round's strike</small></div></div>
       <p className="decision-reason">{strikeLean.reason||"Waiting for a fresh active strike-relative reading."}</p>
-      <div className="evidence-block"><div className="evidence-title">WHY THE STRIKE LEAN</div>
-       {strikeEvidence.length?strikeEvidence.slice(0,6).map((e,i)=><div className="decision-evidence" key={e.name||i}><b>{e.name||e.source||"Strike evidence"}</b><span>{e.detail||e.reason||"Evidence supplied by strike model."}</span><em>{e.impact||e.score_label||(e.score!=null?"Score "+e.score:"")}</em></div>):<div className="decision-evidence"><b>Strike-model explanation</b><span>{strikeLean.reason||"Detailed per-factor strike evidence is not exposed by the current engine feed."}</span></div>}
-      </div>
+      <EvidenceAudit title="STRIKE-RELATIVE LEAN · ALL MODEL FACTORS" items={strikeEvidence} side={strikeLean.side||"WAIT"} empty="Strike-relative evidence is warming up."/>
      </article>
      <article className="panel decision-risk">
       <div className="decision-kicker"><span>STRIKE-LEAN REVERSAL RISK</span><span className="decision-pill">STRIKE MODEL</span></div>
