@@ -888,7 +888,7 @@ def build_kalshi_prediction(market, spot, frames, directional_score, technical_c
     if settlement_feasibility_override:
         strength = max(55, min(88, strength))
     ready_frames=sum(1 for f in frames.values() if f.get("ready"))
-    confirmed="ABOVE" if side=="ABOVE" and combined>=.34 and ready_frames>=2 and technical_confirmation=="UP" else "BELOW" if side=="BELOW" and combined<=-.34 and ready_frames>=2 and technical_confirmation=="DOWN" else "WAIT"
+    confirmed=("ABOVE" if settlement_feasibility_override["side"]=="ABOVE" else "BELOW") if settlement_feasibility_override else ("ABOVE" if side=="ABOVE" and combined>=.34 and ready_frames>=2 and technical_confirmation=="UP" else "BELOW" if side=="BELOW" and combined<=-.34 and ready_frames>=2 and technical_confirmation=="DOWN" else "WAIT")
     coverage=round(100*sum(1 for tf in ("1m","3m","5m","15m","1h") if frames.get(tf,{}).get("ready"))/5)
     confidence_breakdown=[
       {"name":"Strike distance / cushion","score":round(distance_score,3),"weight":round(distance_weight,3),"detail":f"{abs(distance):,.2f} {'above' if distance>=0 else 'below'} target; {distance/max(expected,1e-9):+.2f} expected moves"},
