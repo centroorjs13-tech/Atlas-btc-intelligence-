@@ -67,6 +67,7 @@ class SettlementWeightTests(unittest.TestCase):
         flow = {"available": True, "score": 0.90, "side": "BUYERS"}
         prediction = build_kalshi_prediction(market, 100000.0, {}, 1.0, flow=flow)
         self.assertEqual(prediction["side"], "BELOW")
+        self.assertEqual(prediction["confirmed_side"], "BELOW")
         self.assertTrue(prediction["settlement_feasibility_override"]["active"])
         self.assertIn("UP midpoint is only 5.0¢",
                       prediction["settlement_feasibility_override"]["reason"])
