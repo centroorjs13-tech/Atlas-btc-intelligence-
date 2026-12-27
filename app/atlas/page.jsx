@@ -44,6 +44,7 @@ export default function AtlasPage(){
  const vwapGap=tech.close!=null&&tech.vwap!=null?Number(tech.close)-Number(tech.vwap):null;
  const evidence=Array.isArray(state?.supporting_evidence)?state.supporting_evidence.slice().sort((a,b)=>Math.abs(Number(b.score)||0)-Math.abs(Number(a.score)||0)).slice(0,8):[];
  const signalIntel=state?.signal_intelligence||{},reversalIntel=signalIntel.reversal_pressure||{},calibration=signalIntel.calibration||{};
+ const indicatorConditions=state?.indicator_conditions||{};
  return <main className="atlas-shell">
   <header className="atlas-header"><a className="atlas-brand" href="#top"><span className="atlas-mark">A</span><span>ATLAS<small>BTC INTELLIGENCE TERMINAL</small></span></a><div className="atlas-live"><i className={status==="LIVE"?"is-live":""}/>{status}<span>·</span>KXBTC15M</div></header>
   <nav className="atlas-nav"><a href="#price-map">PRICE MAP</a><a href="#settlement">SETTLEMENT</a><a href="#cross-intel">CROSS INTEL</a><a href="#entry">ENTRY INTEL</a><a href="#tug">SPOT FLOW</a><a href="#technical">TECHNICAL LEAN</a><a href="#scenarios">SCENARIOS</a><a href="#evidence">EVIDENCE</a><a href="#timeframes">TIMEFRAMES</a></nav>
@@ -223,6 +224,23 @@ export default function AtlasPage(){
    <section className="panel detail-panel" id="timeframes"><div className="eyebrow">07 / TECHNICAL SNAPSHOT</div><h2>Multi-timeframe confirmation</h2><div className="tf-grid">{["1m","3m","5m","15m","1h"].map(t=>{const f=frames[t]||{};return <div key={t}><b>{t}</b><span className={f.bias==="UP"?"positive":f.bias==="DOWN"?"negative":""}>{f.bias||"WARMING"}</span><small>RSI {val(f.rsi,1)}</small><small>MACD {val(f.macd,3)}</small><small>EMA {f.ema_trend==null?"—":f.ema_trend>0?"BULLISH":f.ema_trend<0?"BEARISH":"MIXED"}</small><small>ATR {val(f.atr,2)}</small></div>})}</div><details><summary>More diagnostics and model metadata</summary><div className="diagnostic-grid"><div>Settlement side <b>{side}</b></div><div>Prediction status <b>{settlementStatus}</b></div><div>Confidence decay <b>{val(pred.confidence_decay,1)}</b></div><div>Expected move <b>{money(pred.expected_remaining_move)}</b></div><div>Strike strength <b>{strikeLean.strength??"—"}</b></div><div>Overall flip risk <b>{overallRisk??"—"}</b></div></div></details></section>
    <section className="panel atlas-intel-panel" id="technical">
     <div className="panel-head"><div><div className="eyebrow">08 / TECHNICAL LEAN · MARKET STRUCTURE RADAR</div><h2>What is pushing BTC right now</h2></div><span className="intel-tag">{state?.technical_lean||"NEUTRAL"} · {state?.technical_strength??"—"}/100</span></div>
+    <div className="indicator-condition-section">
+     <div className="group-head"><b>LIVE INDICATOR CONDITIONS</b><small>COMPLETED CANDLES · ALL TIMEFRAMES</small></div>
+     <p className="reason">Overbought / oversold readings describe stretched momentum, not automatic reversal signals. Look for a momentum turn, divergence, candle confirmation and price reaction at support or resistance.</p>
+     <div className="indicator-condition-grid">
+      {["1m","3m","5m","15m","1h"].map(t=>{const x=indicatorConditions[t]||{},ready=x.status==="LIVE",r=x.rsi||{},st=x.stochastic_rsi||{},cci=x.cci||{},wr=x.williams_r||{},macd=x.macd||{},bb=x.bollinger||{},adx=x.adx||{};return <div className="indicator-timeframe-card" key={t}>
+       <div className="indicator-timeframe-head"><b>{t.toUpperCase()}</b><span className={ready?"indicator-live":"indicator-muted"}>{x.status||"WARMING"}</span></div>
+       <div className="indicator-reading"><span>RSI 14</span><b>{r.value==null?"—":val(r.value,1)+" · "+r.state}</b></div>
+       <div className="indicator-reading"><span>STOCH RSI</span><b>{st.available?val(st.k,1)+" / "+val(st.d,1)+" · "+st.state:st.state||"WARMING"}</b></div>
+       <div className="indicator-reading"><span>CCI 20</span><b>{cci.value==null?"—":val(cci.value,1)+" · "+cci.state}</b></div>
+       <div className="indicator-reading"><span>WILLIAMS %R</span><b>{wr.value==null?"—":val(wr.value,1)+" · "+wr.state}</b></div>
+       <div className="indicator-reading"><span>MACD</span><b>{macd.momentum||"WARMING"}</b><small>{macd.cross&&macd.cross!=="NONE"?macd.cross+" CROSS": "No fresh crossover"}</small></div>
+       <div className="indicator-reading"><span>BOLLINGER</span><b>{bb.location||"WARMING"}</b></div>
+       <div className="indicator-reading"><span>ADX / DMI</span><b>{adx.value==null?"—":val(adx.value,1)+" · "+(adx.trend_strength||"—")}</b><small>{adx.plus_di==null?"DMI warming":"+DI "+val(adx.plus_di,1)+" · −DI "+val(adx.minus_di,1)}</small></div>
+       {x.reason&&<p className="indicator-reason">{x.reason}</p>}
+      </div>})}
+     </div>
+    </div>
     <div className="atlas-metric-grid">
      <div><small>EMA 9 / 21 / 50</small><b>{techReady&&tech.ema9!=null&&tech.ema21!=null&&tech.ema50!=null?(tech.ema9>tech.ema21&&tech.ema21>tech.ema50?"BULLISH STACK":tech.ema9<tech.ema21&&tech.ema21<tech.ema50?"BEARISH STACK":"MIXED STACK"):"—"}</b><span>{techReady?"9 "+money(tech.ema9)+" · 21 "+money(tech.ema21)+" · 50 "+money(tech.ema50):"Waiting for indicator values"}</span></div>
      <div><small>VWAP POSITION</small><b className={vwapGap>0?"positive":vwapGap<0?"negative":""}>{vwapGap==null?"—":vwapGap>0?"ABOVE VWAP":vwapGap<0?"BELOW VWAP":"AT VWAP"}</b><span>{vwapGap==null?"Unavailable":"Gap "+money(vwapGap)+" · VWAP "+money(tech.vwap)}</span></div>
