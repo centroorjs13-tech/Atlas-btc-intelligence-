@@ -634,6 +634,29 @@ def snapshot():
   reason=None if status=="LIVE" else (f"Need {required} completed candles for full indicator pack; have {count}." if count else HISTORY_STATUS.get("1m",{}).get("reason","Waiting for candle history."))
   timeframe_health[tf]={"status":status,"completed_candles":count,"required_candles":required,"last_candle_age_seconds":round(max(0,now_ts-(int(last.get("time",0))+seconds)),1) if last else None,"feed_age_seconds":round(max(0,chart_feed_age),1),"source":source,"reason":(f"Coinbase chart feed stale ({chart_feed_age:.1f}s)." if not chart_feed_fresh else reason)}
  state["timeframe_health"]=timeframe_health
+ # Dedicated condition feed: same completed OHLCV bars used by settlement scoring.
+ # Never label insufficient/stale data neutral; expose explicit health and warm-up.
+ indicator_conditions={}
+ for tf in BARS:
+  health=timeframe_health[tf]
+  frame=completed_frames[tf]
+  advanced=frame.get("advanced") or {}
+  condition_status="STALE" if not chart_feed_fresh else "LIVE" if frame.get("ready") and advanced.get("ready") else "WARMING" if completed_rows[tf] else "MISSING"
+  indicator_conditions[tf]={
+   "status":condition_status,
+   "completed_candles":len(completed_rows[tf]),
+   "updated_at":now_ts,
+   "reason":None if condition_status=="LIVE" else health.get("reason") or advanced.get("reason") or "Waiting for enough completed candles.",
+   "rsi":{"value":frame.get("rsi"),"state":"OVERBOUGHT" if frame.get("rsi") is not None and frame["rsi"]>=70 else "OVERSOLD" if frame.get("rsi") is not None and frame["rsi"]<=30 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
+   "stochastic_rsi":advanced.get("stochastic_rsi") or {"available":False,"state":condition_status},
+   "cci":{"value":advanced.get("cci"),"state":"OVERBOUGHT" if advanced.get("cci") is not None and advanced["cci"]>=100 else "OVERSOLD" if advanced.get("cci") is not None and advanced["cci"]<=-100 else "NEUTRAL" if condition_status=="LIVE" else condition_status},
+   "williams_r":advanced.get("williams_r") or {"value":None,"state":condition_status},
+   "macd":advanced.get("macd") or {"momentum":condition_status,"cross":"NONE"},
+   "bollinger":advanced.get("bollinger") or {"location":condition_status},
+   "adx":{"value":frame.get("adx"),"plus_di":frame.get("plus_di"),"minus_di":frame.get("minus_di"),"trend_strength":frame.get("trend_strength") if condition_status=="LIVE" else condition_status},
+   "exhaustion":advanced.get("exhaustion") or {"status":condition_status}
+  }
+ state["indicator_conditions"]=indicator_conditions
  state["kalshi_market"]=KALSHI.copy()
  now=time.time()
  if cb and 0<=now-PRICE_TS.get("coinbase",0)<15:spot=cb;spot_source="Coinbase";spot_age=now-PRICE_TS["coinbase"]
