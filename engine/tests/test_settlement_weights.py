@@ -2,6 +2,7 @@ import time
 import unittest
 
 from app.intelligence import build_kalshi_prediction
+from app.opportunity import stabilize_prediction
 
 
 class SettlementWeightTests(unittest.TestCase):
@@ -91,6 +92,36 @@ class SettlementWeightTests(unittest.TestCase):
         prediction = build_kalshi_prediction(market, 100000.0, {}, -1.0, flow=flow)
         self.assertEqual(prediction["side"], "ABOVE")
         self.assertTrue(prediction["settlement_feasibility_override"]["active"])
+
+
+    def test_late_round_override_bypasses_stale_round_memory_and_wait_gate(self):
+        prediction = {
+            "available": True,
+            "side": "BELOW",
+            "confirmed_side": "BELOW",
+            "strength": 78,
+            "evidence_score": -0.2,
+            "settlement_feasibility_override": {
+                "active": True,
+                "side": "BELOW",
+                "reason": "Spot is below strike and fresh Kalshi UP midpoint is 5.0¢.",
+            },
+        }
+        memory = {
+            "ticker": "KXBTC15M",
+            "side": "ABOVE",
+            "candidate": "BELOW",
+            "samples": 1,
+            "last_sample": 100.0,
+        }
+        displayed, updated_memory = stabilize_prediction(
+            prediction, "KXBTC15M", memory, 123.0
+        )
+        self.assertEqual(displayed["side"], "BELOW")
+        self.assertEqual(displayed["confirmed_side"], "BELOW")
+        self.assertEqual(displayed["stability_status"], "SETTLEMENT FEASIBILITY OVERRIDE")
+        self.assertEqual(updated_memory["side"], "BELOW")
+        self.assertEqual(updated_memory["samples"], 0)
 
 
 if __name__ == "__main__":
