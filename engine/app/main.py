@@ -915,7 +915,7 @@ async def lifespan(app):
   asyncio.create_task(derivatives_pressure.binance_futures()),asyncio.create_task(derivatives_pressure.bitmex()),
   asyncio.create_task(derivatives_pressure.deribit()),asyncio.create_task(derivatives_pressure.dydx()),
   asyncio.create_task(derivatives_pressure.hyperliquid()),asyncio.create_task(derivatives_pressure.bitunix()),
-  asyncio.create_task(derivatives_pressure.whitebit()),asyncio.create_task(derivatives()),asyncio.create_task(kalshi_discovery_feed()),asyncio.create_task(kalshi_orderbook_feed())]
+  asyncio.create_task(derivatives_pressure.whitebit()),asyncio.create_task(derivatives_pressure.binance_liquidations()),asyncio.create_task(derivatives()),asyncio.create_task(kalshi_discovery_feed()),asyncio.create_task(kalshi_orderbook_feed())]
  yield
  for t in TASKS:t.cancel()
  await asyncio.gather(*TASKS,return_exceptions=True)
@@ -937,7 +937,8 @@ async def health():
            "spot_venues":{name:{"status":item.get("status"),"age_seconds":round(now-float(item.get("last_trade")),1) if item.get("last_trade") else None}
                           for name,item in spot_pressure.STATUS.items()},
   "perpetual_venues":{name:{"status":item.get("status"),"age_seconds":round(now-float(item.get("last_trade")),1) if item.get("last_trade") else None}
-                          for name,item in derivatives_pressure.STATUS.items()}},
+                          for name,item in derivatives_pressure.STATUS.items()},
+  "liquidations":dict(derivatives_pressure.LIQUIDATION_STATUS)},
   "market":{"ticker":KALSHI.get("ticker"),"active":active,"quote_ticker":quote.get("ticker"),
             "quote_age_seconds":round(max(0,quote_age),1) if quote_age is not None else None,
             "quote_status":"LIVE" if active and quote.get("available") and quote.get("ticker")==KALSHI.get("ticker") and quote_age is not None and 0<=quote_age<=20 else "STALE / UNAVAILABLE"},
