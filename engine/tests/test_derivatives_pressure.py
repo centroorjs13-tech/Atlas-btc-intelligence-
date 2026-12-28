@@ -7,6 +7,8 @@ from app import derivatives_pressure as dp
 class DerivativesPressureTests(unittest.TestCase):
     def setUp(self):
         dp.TRADES.clear()
+        dp.LIQUIDATIONS.clear()
+        dp.LIQUIDATION_STATUS.update({"status": "CONNECTING", "last_event": None, "events": 0, "error": None})
         for venue in dp.VENUES:
             dp.STATUS[venue].update({"status": "CONNECTING", "last_trade": None,
                 "first_seen_at": None, "trades": 0, "error": None})
@@ -37,6 +39,16 @@ class DerivativesPressureTests(unittest.TestCase):
         self.assertEqual(len(tape), 60)
         self.assertEqual(tape, sorted(tape, key=lambda t: t["timestamp"], reverse=True))
         self.assertTrue(all(t["market_type"] == "PERP" for t in tape))
+
+    def test_liquidations_are_exposed_separately_from_execution_pressure(self):
+        now = time.time()
+        dp.record_trade("binance_futures", "buy", 100000, .1, now)
+        dp.LIQUIDATIONS.append({"venue": "binance_futures", "side": "sell",
+            "price": 100000.0, "size": .5, "usd": 50000.0, "time": now})
+        state = dp.build_state(now)
+        self.assertAlmostEqual(state["windows"]["1m"]["buy_usd"], 10000)
+        self.assertEqual(state["liquidations"]["events_1m"], 1)
+        self.assertAlmostEqual(state["liquidations"]["sell_usd_1m"], 50000)
 
     def test_feed_status_is_reported_separately(self):
         now = time.time()
