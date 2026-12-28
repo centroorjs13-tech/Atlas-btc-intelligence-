@@ -367,6 +367,8 @@ async def kucoin_spot():
                         continue
                     trade = msg.get("d") or {}
                     stamp = trade.get("M") or trade.get("E")
+                    # KuCoin's matching timestamp is nanoseconds; normalize to seconds.
+                    stamp = float(stamp) / 1_000_000_000 if stamp is not None else None
                     record_trade(venue, trade.get("S"), trade.get("p"),
                                  trade.get("q"), stamp)
         except asyncio.CancelledError:
