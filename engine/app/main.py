@@ -17,6 +17,7 @@ from .rolling_candles import analyze_rolling_candles
 from .price_action import build_price_action_intelligence
 from . import spot_pressure
 from . import derivatives_pressure
+from . import combined_tug
 from .cross_intelligence import build_cross_intelligence
 from .signal_intelligence import build_signal_intelligence
 from .brain_coordinator import coordinate_brains
@@ -563,7 +564,9 @@ def snapshot():
     if trade["side"]=="buy":ROUND_CVD+=trade["size"];ROUND_BUY+=trade["size"]
     else:ROUND_CVD-=trade["size"];ROUND_SELL+=trade["size"]
     ROUND_PV+=trade["price"]*trade["size"];ROUND_VOLUME+=trade["size"]
- flow=flow_state()
+ spot_flow=spot_pressure.build_state(now_ts,ROUND_START_TS)
+ derivatives_flow=derivatives_pressure.build_state(now_ts)
+ flow=combined_tug.combine(spot_flow,derivatives_flow)
  carry_age=max(0.0,now_ts-float(ROUND_CARRYOVER.get("captured_at") or now_ts)) if ROUND_CARRYOVER else 9999.0
  carry_weight=0.15*max(0.0,1.0-carry_age/240.0) if ROUND_CARRYOVER.get("available") else 0.0
  flow["carryover_score"]=ROUND_CARRYOVER.get("score") if carry_weight>0 else 0.0
@@ -586,7 +589,8 @@ def snapshot():
  # Official settlement scoring uses completed candles only. Live/in-progress candles
  # remain available to early-signal and immediate-path readers, not the settlement vote.
  state=build_state(completed_frames,flow,book,EXCH,DERIV,PREVIOUS,completed_frames,completed_rows.get("1m",[])[-3:],KALSHI)
- state["derivatives_pressure"]=derivatives_pressure.build_state(now_ts)
+ state["derivatives_pressure"]=derivatives_flow
+ state["spot_only_pressure"]=spot_flow
  advanced_evidence=build_advanced_evidence(frames,completed_rows,spot_pressure.TRADES,now_ts)
  state["advanced_evidence"]=advanced_evidence
  # Statistical price context reuses candle data, so it is a modest chart-family blend,
