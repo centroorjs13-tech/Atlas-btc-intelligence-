@@ -94,15 +94,15 @@ class SpotPressureTests(unittest.TestCase):
 
     def test_added_spot_venues_accept_normalized_taker_sides(self):
         now = time.time()
-        for venue in ("bitget", "mexc", "poloniex", "bitmart"):
+        for venue in ("bitget", "mexc", "poloniex", "bitmart", "kucoin", "htx"):
             spot_pressure.record_trade(venue, "buy", 100000, 0.01, now)
             spot_pressure.record_trade(venue, "sell", 100000, 0.02, now)
         result = spot_pressure.build_state(now)
-        self.assertEqual(result["venues_total"], 13)
-        self.assertEqual(result["buy_count"], 4)
-        self.assertEqual(result["sell_count"], 4)
-        self.assertAlmostEqual(result["buy_usd"], 4000)
-        self.assertAlmostEqual(result["sell_usd"], 8000)
+        self.assertEqual(result["venues_total"], 15)
+        self.assertEqual(result["buy_count"], 6)
+        self.assertEqual(result["sell_count"], 6)
+        self.assertAlmostEqual(result["buy_usd"], 6000)
+        self.assertAlmostEqual(result["sell_usd"], 12000)
 
     def test_recent_trade_tape_shows_up_to_fifty_newest_fresh_prints(self):
         now = time.time()
