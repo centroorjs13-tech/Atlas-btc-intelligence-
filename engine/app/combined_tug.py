@@ -33,7 +33,7 @@ def combine(spot, derivatives):
         count_sell = int(s.get("sell_count") or 0) + int(p.get("sell_count") or 0)
         spot_cov = _num(s.get("coverage_ratio"))
         # A derivatives window with no trades is not evidence of zero coverage.
-        perp_cov = 1.0 if p.get("available") else 0.0
+        perp_cov = _num(p.get("coverage_ratio")) if p.get("available") else 0.0
         source_covs = []
         if s.get("available"):
             source_covs.append(spot_cov)
