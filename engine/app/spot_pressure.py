@@ -255,6 +255,20 @@ def build_state(now=None, round_start_ts=None):
             "age_seconds": round(max(0, now - largest_print["time"]), 1)
         } if largest_print else None)
     }
+    # Compact live tape: recent unique executions, sorted newest first.
+    # Prints remain descriptive; they are already included in the rolling notional totals.
+    recent_tape = sorted(
+        (trade for trade in trades_snapshot if 0 <= now - trade["time"] <= 90),
+        key=lambda trade: trade["time"], reverse=True
+    )[:8]
+    recent_tape = [{
+        "venue": trade["venue"], "side": trade["side"],
+        "price": round(trade["price"], 2), "size": round(trade["size"], 8),
+        "notional_usd": round(trade["usd"], 2),
+        "age_seconds": round(max(0.0, now - trade["time"]), 1),
+        "timestamp": trade["time"],
+    } for trade in recent_tape]
+
     acceleration = "WAITING"
     acceleration_gap = None
     if immediate is not None and short_term is not None:
@@ -317,6 +331,7 @@ def build_state(now=None, round_start_ts=None):
             "flow_price_read": flow_price_read, "venue_consensus": venue_consensus,
             "net_usd": round(windows["1m"].get("net_usd", 0), 2),
             "large_trades": large_trade_summary,
+            "recent_trades": recent_tape,
             "price_reaction_1m_bps": windows["1m"].get("price_change_bps"),
             "price_reaction_3m_bps": windows["3m"].get("price_change_bps"),
             "price_reaction_immediate_bps": reaction,
