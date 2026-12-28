@@ -339,7 +339,7 @@ def build_state(now=None, round_start_ts=None):
             "venues_live": live_count, "venues_total": len(VENUES),
             "trades": windows["1m"]["trades"] if windows["1m"].get("available") else 0,
             "feeds": {name: item for name, item in live},
-            "source": "BTC spot taker trades only · Coinbase, Binance.US, Kraken, OKX, Bybit, Bitstamp, Gemini, Gate.io, Bitfinex, Bitget, MEXC, Poloniex, BitMart",
+            "source": "BTC spot taker trades only · Coinbase, Binance.US, Kraken, OKX, Bybit, Bitstamp, Gemini, Gate.io, Bitfinex, Bitget, MEXC, Poloniex, BitMart, KuCoin, HTX",
             "method": "Top-level buy/sell percentages, dollar notional and print counts all use the same unique rolling 1m spot executions. Group percentages are weighted pressure blends across overlapping windows: Immediate (15s/30s/1m), Short-term (3m/5m), and Longer-term (10m/15m). Per-venue counts show observed taker-side prints. No Kalshi contracts or perpetual futures.",
             "updated": now}
 
