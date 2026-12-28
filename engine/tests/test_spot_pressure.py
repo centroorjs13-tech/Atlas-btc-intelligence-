@@ -67,6 +67,31 @@ class SpotPressureTests(unittest.TestCase):
         self.assertAlmostEqual(large["sell_usd"], 200000)
         self.assertEqual(large["largest"]["side"], "sell")
 
+    def test_mexc_protobuf_decodes_aggressor_side_and_timestamp(self):
+        def varint(value):
+            out = bytearray()
+            while value > 0x7f:
+                out.append((value & 0x7f) | 0x80)
+                value >>= 7
+            out.append(value)
+            return bytes(out)
+
+        def length_field(number, value):
+            return varint((number << 3) | 2) + varint(len(value)) + value
+
+        now_ms = int(time.time() * 1000)
+        trade = (length_field(1, b"100000") + length_field(2, b"0.125") +
+                 varint((3 << 3) | 0) + varint(1) +
+                 varint((4 << 3) | 0) + varint(now_ms))
+        aggre_deals = length_field(1, trade) + length_field(2, b"spot@public.aggre.deals.v3.api.pb")
+        wrapper = length_field(314, aggre_deals)
+        decoded = spot_pressure._decode_mexc_aggre_deals(wrapper)
+        self.assertEqual(len(decoded), 1)
+        self.assertEqual(decoded[0]["tradeType"], 1)
+        self.assertEqual(decoded[0]["price"], "100000")
+        self.assertEqual(decoded[0]["quantity"], "0.125")
+        self.assertAlmostEqual(spot_pressure._timestamp(decoded[0]["time"]), now_ms / 1000, delta=0.01)
+
     def test_added_spot_venues_accept_normalized_taker_sides(self):
         now = time.time()
         for venue in ("bitget", "mexc", "poloniex", "bitmart"):
