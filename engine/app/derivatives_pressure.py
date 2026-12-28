@@ -273,7 +273,7 @@ def build_state(now=None):
     now = time.time() if now is None else float(now)
     snapshot = tuple(TRADES)
     windows = {}
-    for label, seconds in (("15s", 15), ("30s", 30), ("1m", 60), ("3m", 180), ("5m", 300)):
+    for label, seconds in (("15s", 15), ("30s", 30), ("1m", 60), ("3m", 180), ("5m", 300), ("10m", 600), ("15m", 900)):
         rows = [t for t in snapshot if 0 <= now - t["time"] <= seconds]
         buy = sum(t["usd"] for t in rows if t["side"] == "buy")
         sell = sum(t["usd"] for t in rows if t["side"] == "sell")
