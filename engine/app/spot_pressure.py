@@ -1,6 +1,7 @@
 """Cross-exchange BTC spot aggressor flow. No Kalshi contracts or perpetual futures."""
 import asyncio
 import json
+import gzip
 import time
 from collections import deque
 from datetime import datetime
@@ -17,7 +18,7 @@ def _trade_snapshot():
     """Copy the live feed deque under lock before background calculations iterate it."""
     with TRADES_LOCK:
         return tuple(TRADES)
-VENUES = ("coinbase", "binance", "kraken", "okx", "bybit", "bitstamp", "gemini", "gateio", "bitfinex", "bitget", "mexc", "poloniex", "bitmart")
+VENUES = ("coinbase", "binance", "kraken", "okx", "bybit", "bitstamp", "gemini", "gateio", "bitfinex", "bitget", "mexc", "poloniex", "bitmart", "kucoin", "htx")
 STATUS = {name: {"status": "CONNECTING", "last_trade": None, "first_seen_at": None, "trades": 0, "error": None} for name in VENUES}
 
 
@@ -347,6 +348,61 @@ async def _text_ping(ws, interval=20):
     while True:
         await asyncio.sleep(interval)
         await ws.send("ping")
+
+
+async def kucoin_spot():
+    venue = "kucoin"
+    while True:
+        try:
+            async with websockets.connect("wss://x-push-spot.kucoin.com",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({
+                    "id": str(int(time.time() * 1000)), "action": "SUBSCRIBE",
+                    "channel": "trade", "tradeType": "SPOT", "symbol": "BTC-USDT"
+                }))
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("T") != "trade.SPOT":
+                        continue
+                    trade = msg.get("d") or {}
+                    stamp = trade.get("M") or trade.get("E")
+                    record_trade(venue, trade.get("S"), trade.get("p"),
+                                 trade.get("q"), stamp)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
+
+async def htx_spot():
+    venue = "htx"
+    while True:
+        try:
+            async with websockets.connect("wss://api.huobi.pro/ws",
+                                          ping_interval=None, open_timeout=10) as ws:
+                await ws.send(json.dumps({"sub": "market.btcusdt.trade.detail",
+                                          "id": str(int(time.time() * 1000))}))
+                _connected(venue)
+                async for raw in ws:
+                    if isinstance(raw, bytes):
+                        msg = json.loads(gzip.decompress(raw))
+                    else:
+                        msg = json.loads(raw)
+                    if msg.get("ping") is not None:
+                        await ws.send(json.dumps({"pong": msg["ping"]}))
+                        continue
+                    if msg.get("ch") != "market.btcusdt.trade.detail":
+                        continue
+                    for trade in (msg.get("tick") or {}).get("data", []):
+                        record_trade(venue, trade.get("direction"), trade.get("price"),
+                                     trade.get("amount"), trade.get("ts"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
 
 
 async def bitget_spot():
