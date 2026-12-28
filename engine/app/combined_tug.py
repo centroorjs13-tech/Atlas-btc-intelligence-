@@ -129,6 +129,15 @@ def combine(spot, derivatives):
                            "BUYING ACCELERATING" if immediate - short >= .15 else
                            "SELLING ACCELERATING" if immediate - short <= -.15 else "PRESSURE STABLE")
     out["acceleration_gap"] = round(immediate - short, 4) if immediate is not None and short is not None else None
+    reaction = windows["1m"].get("price_change_bps")
+    out["flow_price_read"] = "WAITING"
+    if immediate is not None and reaction is not None:
+        out["flow_price_read"] = ("BUYERS ABSORBED / PRICE NOT FOLLOWING" if immediate >= .15 and reaction <= -.75 else
+            "BUYERS LIFTING PRICE" if immediate >= .15 and reaction >= .75 else
+            "BUYERS LEAD · PRICE FLAT" if immediate >= .15 else
+            "SELLERS ABSORBED / PRICE NOT FOLLOWING" if immediate <= -.15 and reaction >= .75 else
+            "SELLERS PRESSING PRICE LOWER" if immediate <= -.15 and reaction <= -.75 else
+            "SELLERS LEAD · PRICE FLAT" if immediate <= -.15 else "MIXED FLOW / PRICE RESPONSE")
     out["net_usd"] = windows["1m"]["net_usd"]
     out["venues"] = {
         **{f"spot_{k}": v for k, v in (spot.get("windows", {}).get("1m", {}).get("venues") or {}).items()},
