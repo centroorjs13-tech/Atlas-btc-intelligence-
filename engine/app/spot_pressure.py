@@ -260,7 +260,7 @@ def build_state(now=None, round_start_ts=None):
     recent_tape = sorted(
         (trade for trade in trades_snapshot if 0 <= now - trade["time"] <= 90),
         key=lambda trade: trade["time"], reverse=True
-    )[:8]
+    )[:50]
     recent_tape = [{
         "venue": trade["venue"], "side": trade["side"],
         "price": round(trade["price"], 2), "size": round(trade["size"], 8),
@@ -649,15 +649,21 @@ async def okx_spot():
     venue = "okx"
     while True:
         try:
-            async with websockets.connect("wss://ws.okx.com/ws/v5/public", ping_interval=20, ping_timeout=20) as ws:
-                await ws.send(json.dumps({"op": "subscribe", "args": [{"channel": "trades", "instId": "BTC-USDT"}]}))
+            # trades-all emits each execution separately; the public trades
+            # channel can aggregate multiple fills from one taker order.
+            async with websockets.connect("wss://ws.okx.com:8443/ws/v5/business",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({"op": "subscribe", "args": [
+                    {"channel": "trades-all", "instId": "BTC-USDT"}
+                ]}))
                 _connected(venue)
                 async for raw in ws:
                     msg = json.loads(raw)
-                    if msg.get("arg", {}).get("channel") != "trades":
+                    if msg.get("arg", {}).get("channel") != "trades-all":
                         continue
                     for trade in msg.get("data", []):
-                        record_trade(venue, trade.get("side"), trade.get("px"), trade.get("sz"), trade.get("ts"))
+                        record_trade(venue, trade.get("side"), trade.get("px"),
+                                     trade.get("sz"), trade.get("ts"))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
