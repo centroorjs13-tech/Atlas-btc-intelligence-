@@ -381,9 +381,98 @@ async def bitget_spot():
                 await asyncio.gather(ping_task, return_exceptions=True)
 
 
+def _protobuf_fields(payload):
+    """Yield (field_number, wire_type, value) from a protobuf message."""
+    pos = 0
+    size = len(payload)
+    while pos < size:
+        tag = 0
+        shift = 0
+        while True:
+            if pos >= size or shift > 63:
+                raise ValueError("invalid protobuf varint tag")
+            byte = payload[pos]
+            pos += 1
+            tag |= (byte & 0x7f) << shift
+            if byte < 0x80:
+                break
+            shift += 7
+        field, wire = tag >> 3, tag & 7
+        if not field:
+            raise ValueError("invalid protobuf field number")
+        if wire == 0:
+            value = 0
+            shift = 0
+            while True:
+                if pos >= size or shift > 63:
+                    raise ValueError("invalid protobuf varint value")
+                byte = payload[pos]
+                pos += 1
+                value |= (byte & 0x7f) << shift
+                if byte < 0x80:
+                    break
+                shift += 7
+        elif wire == 2:
+            length = 0
+            shift = 0
+            while True:
+                if pos >= size or shift > 63:
+                    raise ValueError("invalid protobuf length")
+                byte = payload[pos]
+                pos += 1
+                length |= (byte & 0x7f) << shift
+                if byte < 0x80:
+                    break
+                shift += 7
+            if length < 0 or pos + length > size:
+                raise ValueError("protobuf length exceeds message")
+            value = payload[pos:pos + length]
+            pos += length
+        elif wire == 1:
+            if pos + 8 > size:
+                raise ValueError("truncated protobuf fixed64")
+            value = payload[pos:pos + 8]
+            pos += 8
+        elif wire == 5:
+            if pos + 4 > size:
+                raise ValueError("truncated protobuf fixed32")
+            value = payload[pos:pos + 4]
+            pos += 4
+        else:
+            raise ValueError("unsupported protobuf wire type")
+        yield field, wire, value
+
+
+def _decode_mexc_aggre_deals(payload):
+    """Decode MEXC PushDataV3ApiWrapper.publicAggreDeals field 314."""
+    decoded = []
+    for field, wire, nested in _protobuf_fields(payload):
+        if field != 314 or wire != 2:
+            continue
+        for item_field, item_wire, item in _protobuf_fields(nested):
+            if item_field != 1 or item_wire != 2:
+                continue
+            trade = {"price": None, "quantity": None, "tradeType": None, "time": None}
+            for trade_field, trade_wire, trade_value in _protobuf_fields(item):
+                if trade_field in (1, 2) and trade_wire == 2:
+                    trade[{1: "price", 2: "quantity"}[trade_field]] = trade_value.decode("utf-8")
+                elif trade_field in (3, 4) and trade_wire == 0:
+                    trade[{3: "tradeType", 4: "time"}[trade_field]] = trade_value
+            if trade["price"] is not None and trade["quantity"] is not None and trade["tradeType"] is not None:
+                decoded.append(trade)
+    return decoded
+
+
+async def _mexc_ping(ws):
+    while True:
+        await asyncio.sleep(20)
+        await ws.send(json.dumps({"method": "PING"}))
+
+
 async def mexc_spot():
     venue = "mexc"
     while True:
+        ping_task = None
         try:
             async with websockets.connect("wss://wbs-api.mexc.com/ws",
                                           ping_interval=20, ping_timeout=20) as ws:
@@ -391,10 +480,14 @@ async def mexc_spot():
                     "spot@public.aggre.deals.v3.api.pb@100ms@BTCUSDT"
                 ]}))
                 _connected(venue)
+                ping_task = asyncio.create_task(_mexc_ping(ws))
                 async for raw in ws:
-                    msg = json.loads(raw)
-                    payload = msg.get("publicAggreDeals") or {}
-                    deals = payload.get("deals") or msg.get("dealsList") or []
+                    if isinstance(raw, bytes):
+                        deals = _decode_mexc_aggre_deals(raw)
+                    else:
+                        msg = json.loads(raw)
+                        payload = msg.get("publicdeals") or msg.get("publicAggreDeals") or {}
+                        deals = payload.get("dealsList") or payload.get("deals") or msg.get("dealsList") or []
                     for trade in deals:
                         trade_type = trade.get("tradeType", trade.get("tradetype"))
                         side = "buy" if str(trade_type) == "1" else "sell" if str(trade_type) == "2" else None
@@ -405,6 +498,10 @@ async def mexc_spot():
         except Exception as exc:
             _failed(venue, exc)
             await asyncio.sleep(3)
+        finally:
+            if ping_task:
+                ping_task.cancel()
+                await asyncio.gather(ping_task, return_exceptions=True)
 
 
 async def poloniex_spot():
