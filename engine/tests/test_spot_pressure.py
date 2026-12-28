@@ -104,17 +104,17 @@ class SpotPressureTests(unittest.TestCase):
         self.assertAlmostEqual(result["buy_usd"], 4000)
         self.assertAlmostEqual(result["sell_usd"], 8000)
 
-    def test_recent_trade_tape_is_newest_first_and_limited_to_eight_fresh_prints(self):
+    def test_recent_trade_tape_shows_up_to_fifty_newest_fresh_prints(self):
         now = time.time()
-        for index in range(10):
+        for index in range(60):
             spot_pressure.record_trade(
                 "coinbase", "buy" if index % 2 else "sell", 100000, 0.01,
-                now - (10 - index)
+                now - (60 - index) * 0.5
             )
         spot_pressure.record_trade("coinbase", "buy", 100000, 0.01, now - 120)
         result = spot_pressure.build_state(now)
         tape = result["recent_trades"]
-        self.assertEqual(len(tape), 8)
+        self.assertEqual(len(tape), 50)
         self.assertEqual([row["timestamp"] for row in tape],
                          sorted((row["timestamp"] for row in tape), reverse=True))
         self.assertEqual(tape[0]["side"], "buy")
