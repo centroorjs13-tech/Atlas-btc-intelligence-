@@ -278,7 +278,11 @@ def build_state(now=None):
         buy = sum(t["usd"] for t in rows if t["side"] == "buy")
         sell = sum(t["usd"] for t in rows if t["side"] == "sell")
         total = buy + sell
-        windows[label] = {"available": bool(rows), "seconds": seconds, "trades": len(rows),
+        active_venues = {t["venue"] for t in rows}
+        first_seen = [STATUS[v].get("first_seen_at") for v in active_venues if STATUS[v].get("first_seen_at") is not None]
+        coverage_seconds = min(seconds, max(0.0, now - max(first_seen))) if first_seen else 0.0
+        windows[label] = {"available": bool(rows), "seconds": seconds,
+            "coverage_ratio": round(coverage_seconds / max(1.0, float(seconds)), 3), "trades": len(rows),
             "buy_count": sum(t["side"] == "buy" for t in rows),
             "sell_count": sum(t["side"] == "sell" for t in rows),
             "buy_usd": round(buy, 2), "sell_usd": round(sell, 2),
