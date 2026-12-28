@@ -17,7 +17,7 @@ def _trade_snapshot():
     """Copy the live feed deque under lock before background calculations iterate it."""
     with TRADES_LOCK:
         return tuple(TRADES)
-VENUES = ("coinbase", "binance", "kraken", "okx", "bybit", "bitstamp", "gemini", "gateio", "bitfinex")
+VENUES = ("coinbase", "binance", "kraken", "okx", "bybit", "bitstamp", "gemini", "gateio", "bitfinex", "bitget", "mexc", "poloniex", "bitmart")
 STATUS = {name: {"status": "CONNECTING", "last_trade": None, "first_seen_at": None, "trades": 0, "error": None} for name in VENUES}
 
 
@@ -338,9 +338,130 @@ def build_state(now=None, round_start_ts=None):
             "venues_live": live_count, "venues_total": len(VENUES),
             "trades": windows["1m"]["trades"] if windows["1m"].get("available") else 0,
             "feeds": {name: item for name, item in live},
-            "source": "BTC spot taker trades only · Coinbase, Binance.US, Kraken, OKX, Bybit, Bitstamp, Gemini, Gate.io, Bitfinex",
+            "source": "BTC spot taker trades only · Coinbase, Binance.US, Kraken, OKX, Bybit, Bitstamp, Gemini, Gate.io, Bitfinex, Bitget, MEXC, Poloniex, BitMart",
             "method": "Top-level buy/sell percentages, dollar notional and print counts all use the same unique rolling 1m spot executions. Group percentages are weighted pressure blends across overlapping windows: Immediate (15s/30s/1m), Short-term (3m/5m), and Longer-term (10m/15m). Per-venue counts show observed taker-side prints. No Kalshi contracts or perpetual futures.",
             "updated": now}
+
+async def _text_ping(ws, interval=20):
+    """Some public exchange sockets require application-level text pings."""
+    while True:
+        await asyncio.sleep(interval)
+        await ws.send("ping")
+
+
+async def bitget_spot():
+    venue = "bitget"
+    while True:
+        ping_task = None
+        try:
+            async with websockets.connect("wss://ws.bitget.com/v2/ws/public",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({"op": "subscribe", "args": [
+                    {"instType": "SPOT", "channel": "trade", "instId": "BTCUSDT"}
+                ]}))
+                _connected(venue)
+                ping_task = asyncio.create_task(_text_ping(ws, 25))
+                async for raw in ws:
+                    if raw == "pong":
+                        continue
+                    msg = json.loads(raw)
+                    if msg.get("arg", {}).get("channel") != "trade":
+                        continue
+                    for trade in msg.get("data", []):
+                        record_trade(venue, trade.get("side"), trade.get("price"),
+                                     trade.get("size"), trade.get("ts"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+        finally:
+            if ping_task:
+                ping_task.cancel()
+                await asyncio.gather(ping_task, return_exceptions=True)
+
+
+async def mexc_spot():
+    venue = "mexc"
+    while True:
+        try:
+            async with websockets.connect("wss://wbs-api.mexc.com/ws",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({"method": "SUBSCRIPTION", "params": [
+                    "spot@public.aggre.deals.v3.api.pb@100ms@BTCUSDT"
+                ]}))
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    payload = msg.get("publicAggreDeals") or {}
+                    deals = payload.get("deals") or msg.get("dealsList") or []
+                    for trade in deals:
+                        trade_type = trade.get("tradeType", trade.get("tradetype"))
+                        side = "buy" if str(trade_type) == "1" else "sell" if str(trade_type) == "2" else None
+                        record_trade(venue, side, trade.get("price"),
+                                     trade.get("quantity"), trade.get("time"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
+
+async def poloniex_spot():
+    venue = "poloniex"
+    while True:
+        ping_task = None
+        try:
+            async with websockets.connect("wss://ws.poloniex.com/ws/public",
+                                          ping_interval=20, ping_timeout=20) as ws:
+                await ws.send(json.dumps({"event": "subscribe", "channel": ["trades"],
+                                          "symbols": ["BTC_USDT"]}))
+                _connected(venue)
+                ping_task = asyncio.create_task(_text_ping(ws, 25))
+                async for raw in ws:
+                    if raw == "pong":
+                        continue
+                    msg = json.loads(raw)
+                    if msg.get("channel") != "trades":
+                        continue
+                    for trade in msg.get("data", []):
+                        record_trade(venue, str(trade.get("takerSide", "")).lower(),
+                                     trade.get("price"), trade.get("quantity"),
+                                     trade.get("createTime") or trade.get("ts"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+        finally:
+            if ping_task:
+                ping_task.cancel()
+                await asyncio.gather(ping_task, return_exceptions=True)
+
+
+async def bitmart_spot():
+    venue = "bitmart"
+    while True:
+        try:
+            async with websockets.connect(
+                "wss://ws-manager-compress.bitmart.com/api?protocol=1.1",
+                ping_interval=20, ping_timeout=20
+            ) as ws:
+                await ws.send(json.dumps({"op": "subscribe", "args": ["spot/trade:BTC_USDT"]}))
+                _connected(venue)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("table") != "spot/trade":
+                        continue
+                    for trade in msg.get("data", []):
+                        record_trade(venue, trade.get("side"), trade.get("price"),
+                                     trade.get("size"), trade.get("ms_t") or trade.get("s_t"))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _failed(venue, exc)
+            await asyncio.sleep(3)
+
 
 async def gateio_spot():
     venue = "gateio"
