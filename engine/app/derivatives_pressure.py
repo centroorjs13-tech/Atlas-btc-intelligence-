@@ -17,6 +17,10 @@ VENUES = ("binance_futures", "bitmex", "deribit", "dydx", "hyperliquid", "bituni
 TRADES = deque(maxlen=30000)
 STATUS = {v: {"status": "CONNECTING", "last_trade": None, "first_seen_at": None,
               "trades": 0, "error": None} for v in VENUES}
+LIQUIDATIONS = deque(maxlen=5000)
+LIQUIDATION_STATUS = {"status": "CONNECTING", "last_event": None, "events": 0, "error": None}
+LIQUIDATION_SEEN = deque(maxlen=5000)
+LIQUIDATION_SEEN_SET = set()
 
 
 def _ts(value):
@@ -222,6 +226,49 @@ async def whitebit():
     await _retry(venue, run)
 
 
+
+async def binance_liquidations():
+    """Separate Binance USD-M forced-order events; never mix them into trade flow."""
+    venue = "binance_futures_liquidations"
+    async def run():
+        async with websockets.connect("wss://fstream.binance.com/market/ws/btcusdt@forceOrder",
+                                      ping_interval=20, ping_timeout=20, open_timeout=10) as ws:
+            LIQUIDATION_STATUS.update({"status": "CONNECTED", "error": None})
+            async for raw in ws:
+                msg = json.loads(raw)
+                if msg.get("e") != "forceOrder":
+                    continue
+                order = msg.get("o") or {}
+                event_id = str(order.get("i") or (str(order.get("s")) + ":" + str(order.get("T"))))
+                if event_id in LIQUIDATION_SEEN_SET:
+                    continue
+                if len(LIQUIDATION_SEEN) == LIQUIDATION_SEEN.maxlen:
+                    LIQUIDATION_SEEN_SET.discard(LIQUIDATION_SEEN.popleft())
+                LIQUIDATION_SEEN.append(event_id)
+                LIQUIDATION_SEEN_SET.add(event_id)
+                side = "buy" if str(order.get("S", "")).upper() == "BUY" else "sell" if str(order.get("S", "")).upper() == "SELL" else None
+                price = order.get("ap") or order.get("p")
+                qty = order.get("z") or order.get("q")
+                try:
+                    notional = float(price) * float(qty)
+                except (TypeError, ValueError):
+                    continue
+                stamp = _ts(order.get("T") or msg.get("E"))
+                if side and stamp and isfinite(notional) and notional > 0:
+                    LIQUIDATIONS.append({"venue": "binance_futures", "side": side,
+                        "price": float(price), "size": float(qty), "usd": notional, "time": stamp})
+                    LIQUIDATION_STATUS.update({"status": "LIVE", "last_event": time.time(),
+                        "events": LIQUIDATION_STATUS["events"] + 1, "error": None})
+    while True:
+        try:
+            await run()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            LIQUIDATION_STATUS.update({"status": "RETRYING", "error": str(exc)[:180]})
+            await asyncio.sleep(3)
+
+
 def build_state(now=None):
     now = time.time() if now is None else float(now)
     snapshot = tuple(TRADES)
@@ -252,9 +299,24 @@ def build_state(now=None):
         feeds[venue] = item
     tape = sorted((t for t in snapshot if 0 <= now - t["time"] <= 90),
                   key=lambda t: t["time"], reverse=True)[:60]
+    liq_rows = [x for x in tuple(LIQUIDATIONS) if 0 <= now - x["time"] <= 60]
+    liq_buy = sum(x["usd"] for x in liq_rows if x["side"] == "buy")
+    liq_sell = sum(x["usd"] for x in liq_rows if x["side"] == "sell")
+    liq_status = dict(LIQUIDATION_STATUS)
+    liq_age = now - liq_status["last_event"] if liq_status.get("last_event") else None
+    liq_status["age_seconds"] = round(liq_age, 1) if liq_age is not None else None
+    if liq_age is None:
+        liq_status["status"] = "WAITING" if liq_status["status"] == "CONNECTING" else liq_status["status"]
+    elif liq_age > 60:
+        liq_status["status"] = "STALE"
     return {"available": windows["1m"]["available"], "market_type": "PERPETUALS / FUTURES",
         "venues_total": len(VENUES), "venues_live": sum(f["status"] == "LIVE" for f in feeds.values()),
         "windows": windows, "feeds": feeds,
+        "liquidations": {"available": bool(liq_rows), "feed": liq_status, "events_1m": len(liq_rows),
+            "buy_usd_1m": round(liq_buy, 2), "sell_usd_1m": round(liq_sell, 2),
+            "recent": [{"venue": x["venue"], "side": x["side"], "price": round(x["price"], 2),
+                "notional_usd": round(x["usd"], 2), "age_seconds": round(max(0, now-x["time"]), 1)}
+                for x in sorted(liq_rows, key=lambda x: x["time"], reverse=True)[:10]]},
         "recent_trades": [{"venue": t["venue"], "side": t["side"], "price": round(t["price"], 2),
             "size": round(t["size"], 8), "notional_usd": round(t["usd"], 2),
             "age_seconds": round(max(0, now-t["time"]), 1), "timestamp": t["time"],
