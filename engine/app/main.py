@@ -16,6 +16,7 @@ from .conviction import build_prediction_conviction
 from .rolling_candles import analyze_rolling_candles
 from .price_action import build_price_action_intelligence
 from . import spot_pressure
+from . import derivatives_pressure
 from .cross_intelligence import build_cross_intelligence
 from .signal_intelligence import build_signal_intelligence
 from .brain_coordinator import coordinate_brains
@@ -585,6 +586,7 @@ def snapshot():
  # Official settlement scoring uses completed candles only. Live/in-progress candles
  # remain available to early-signal and immediate-path readers, not the settlement vote.
  state=build_state(completed_frames,flow,book,EXCH,DERIV,PREVIOUS,completed_frames,completed_rows.get("1m",[])[-3:],KALSHI)
+ state["derivatives_pressure"]=derivatives_pressure.build_state(now_ts)
  advanced_evidence=build_advanced_evidence(frames,completed_rows,spot_pressure.TRADES,now_ts)
  state["advanced_evidence"]=advanced_evidence
  # Statistical price context reuses candle data, so it is a modest chart-family blend,
@@ -910,7 +912,10 @@ async def lifespan(app):
   asyncio.create_task(spot_pressure.gateio_spot()),asyncio.create_task(spot_pressure.bitfinex_spot()),
   asyncio.create_task(spot_pressure.bitget_spot()),asyncio.create_task(spot_pressure.mexc_spot()),
   asyncio.create_task(spot_pressure.poloniex_spot()),asyncio.create_task(spot_pressure.bitmart_spot()),asyncio.create_task(spot_pressure.kucoin_spot()),asyncio.create_task(spot_pressure.htx_spot()),
-  asyncio.create_task(derivatives()),asyncio.create_task(kalshi_discovery_feed()),asyncio.create_task(kalshi_orderbook_feed())]
+  asyncio.create_task(derivatives_pressure.binance_futures()),asyncio.create_task(derivatives_pressure.bitmex()),
+  asyncio.create_task(derivatives_pressure.deribit()),asyncio.create_task(derivatives_pressure.dydx()),
+  asyncio.create_task(derivatives_pressure.hyperliquid()),asyncio.create_task(derivatives_pressure.bitunix()),
+  asyncio.create_task(derivatives_pressure.whitebit()),asyncio.create_task(derivatives()),asyncio.create_task(kalshi_discovery_feed()),asyncio.create_task(kalshi_orderbook_feed())]
  yield
  for t in TASKS:t.cancel()
  await asyncio.gather(*TASKS,return_exceptions=True)
@@ -930,7 +935,9 @@ async def health():
   "feeds":{"coinbase":{"age_seconds":round(max(0,coinbase_age),1),"status":"LIVE" if 0<=coinbase_age<=20 else "STALE"},
            "binance":{"age_seconds":round(max(0,binance_age),1),"status":"LIVE" if 0<=binance_age<=20 else "STALE"},
            "spot_venues":{name:{"status":item.get("status"),"age_seconds":round(now-float(item.get("last_trade")),1) if item.get("last_trade") else None}
-                          for name,item in spot_pressure.STATUS.items()}},
+                          for name,item in spot_pressure.STATUS.items()},
+  "perpetual_venues":{name:{"status":item.get("status"),"age_seconds":round(now-float(item.get("last_trade")),1) if item.get("last_trade") else None}
+                          for name,item in derivatives_pressure.STATUS.items()}},
   "market":{"ticker":KALSHI.get("ticker"),"active":active,"quote_ticker":quote.get("ticker"),
             "quote_age_seconds":round(max(0,quote_age),1) if quote_age is not None else None,
             "quote_status":"LIVE" if active and quote.get("available") and quote.get("ticker")==KALSHI.get("ticker") and quote_age is not None and 0<=quote_age<=20 else "STALE / UNAVAILABLE"},
