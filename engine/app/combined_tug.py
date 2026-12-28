@@ -52,6 +52,8 @@ def combine(spot, derivatives):
             "delta": round(raw_delta * (.35 + .65 * coverage), 4) if raw_delta is not None else None,
             "coverage_ratio": round(coverage, 3),
             "coverage_status": "COMPLETE" if coverage >= .80 else "PARTIAL",
+            "price_change_bps": s.get("price_change_bps"),
+            "venues": s.get("venues", {}),
             "venues_live": int(s.get("venues_live") or 0) + int(p.get("venues_live") or 0),
             "spot_buy_usd": round(_num(s.get("buy_usd")), 2),
             "spot_sell_usd": round(_num(s.get("sell_usd")), 2),
@@ -78,6 +80,8 @@ def combine(spot, derivatives):
             "sell_usd": round(sell, 2), "total_usd": round(total, 2),
             "delta": round(delta, 4) if delta is not None else None,
             "raw_delta": round(raw, 4) if raw is not None else None,
+            "buy_percent": round(buy / total * 100, 1) if total else None,
+            "sell_percent": round(sell / total * 100, 1) if total else None,
             "coverage_ratio": round(coverage, 3)}
 
     weights = {"immediate": .45, "short_term": .35, "round": .20}
