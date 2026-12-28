@@ -582,8 +582,9 @@ def snapshot():
  flow["anchored_vwap"]=round(round_vwap,2) if round_vwap else None
  flow["anchored_vwap_available"]=round_vwap is not None
  flow["volume_profile"]={"available":bool(profile),"point_of_control":poc,"bucket_usd":25,"sample_trades":min(len(TRADES),5000),"source":"Coinbase classified trade prints; rolling bounded sample","note":"Approximate trade-print profile, not full-exchange volume-at-price."}
- # Keep the existing prediction inputs unchanged. CVD is surfaced as a separate
- # diagnostic only, not injected as an additional settlement-model vote.
+ # The unified spot + derivatives flow is the shared tug-of-war input for
+ # settlement, early-direction, path and specialist prediction readers. Coinbase
+ # round CVD remains a separately labeled diagnostic and is not double-counted.
  # Capture one consistent live order-book snapshot for every brain in this update.
  book=book_state()
  # Official settlement scoring uses completed candles only. Live/in-progress candles
