@@ -908,6 +908,8 @@ async def lifespan(app):
   asyncio.create_task(spot_pressure.kraken_spot()),asyncio.create_task(spot_pressure.okx_spot()),asyncio.create_task(spot_pressure.bybit_spot()),
   asyncio.create_task(spot_pressure.bitstamp_spot()),asyncio.create_task(spot_pressure.gemini_spot()),
   asyncio.create_task(spot_pressure.gateio_spot()),asyncio.create_task(spot_pressure.bitfinex_spot()),
+  asyncio.create_task(spot_pressure.bitget_spot()),asyncio.create_task(spot_pressure.mexc_spot()),
+  asyncio.create_task(spot_pressure.poloniex_spot()),asyncio.create_task(spot_pressure.bitmart_spot()),
   asyncio.create_task(derivatives()),asyncio.create_task(kalshi_discovery_feed()),asyncio.create_task(kalshi_orderbook_feed())]
  yield
  for t in TASKS:t.cancel()
